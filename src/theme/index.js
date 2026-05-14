@@ -1,0 +1,77 @@
+import { useMemo } from 'react';
+import { useColorScheme } from 'react-native';
+import {
+  DarkTheme as NavigationDarkTheme,
+  DefaultTheme as NavigationDefaultTheme,
+} from '@react-navigation/native';
+import { useAtomValue } from 'jotai';
+import {
+  adaptNavigationTheme,
+  MD3DarkTheme,
+  MD3LightTheme,
+} from 'react-native-paper';
+
+import { darkPalette, palette, radii } from '../constants/tokens';
+import { themeModeAtom } from '../store/atoms';
+
+const { LightTheme: adaptedLightTheme, DarkTheme: adaptedDarkTheme } =
+  adaptNavigationTheme({
+    reactNavigationLight: NavigationDefaultTheme,
+    reactNavigationDark: NavigationDarkTheme,
+  });
+
+export function useAppTheme() {
+  const systemScheme = useColorScheme();
+  const themeMode = useAtomValue(themeModeAtom);
+  const colorScheme =
+    themeMode === 'system'
+      ? systemScheme === 'dark'
+        ? 'dark'
+        : 'light'
+      : themeMode;
+
+  return useMemo(() => {
+    const colors = colorScheme === 'dark' ? darkPalette : palette;
+    const baseTheme = colorScheme === 'dark' ? MD3DarkTheme : MD3LightTheme;
+    const navigationTheme =
+      colorScheme === 'dark' ? adaptedDarkTheme : adaptedLightTheme;
+
+    const paperTheme = {
+      ...baseTheme,
+      roundness: radii.md,
+      colors: {
+        ...baseTheme.colors,
+        ...navigationTheme.colors,
+        primary: colors.primary,
+        secondary: colors.accent,
+        background: colors.background,
+        surface: colors.surface,
+        surfaceVariant: colors.surfaceMuted,
+        onSurface: colors.text,
+        onSurfaceVariant: colors.textMuted,
+        outline: colors.border,
+        error: colors.danger,
+      },
+    };
+
+    const appTheme = {
+      colorScheme,
+      colors,
+      paperTheme,
+      navigationTheme: {
+        ...navigationTheme,
+        colors: {
+          ...navigationTheme.colors,
+          primary: colors.primary,
+          background: colors.background,
+          card: colors.surface,
+          text: colors.text,
+          border: colors.border,
+          notification: colors.primary,
+        },
+      },
+    };
+
+    return appTheme;
+  }, [colorScheme]);
+}

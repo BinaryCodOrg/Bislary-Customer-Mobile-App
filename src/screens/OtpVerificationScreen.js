@@ -1,0 +1,172 @@
+import { useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { useSetAtom } from 'jotai';
+import { Controller, useForm } from 'react-hook-form';
+import { Button, HelperText, Surface, Text, TextInput } from 'react-native-paper';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
+import { authApi } from '../services/authApi';
+import { rewardsApi } from '../services/rewardsApi';
+import { transactionApi } from '../services/transactionApi';
+import { userApi } from '../services/userApi';
+import {
+  authAtom,
+  loyaltyAtom,
+  notificationsAtom,
+  profileAtom,
+  rewardsAtom,
+  transactionsAtom,
+} from '../store/atoms';
+import { palette, radii, shadows, spacing } from '../constants/tokens';
+
+const SESSION_STORAGE_KEY = 'water-loyalty-session';
+
+export function OtpVerificationScreen({ navigation, route }) {
+  const [submitting, setSubmitting] = useState(false);
+  const setAuth = useSetAtom(authAtom);
+  const setProfile = useSetAtom(profileAtom);
+  const setLoyalty = useSetAtom(loyaltyAtom);
+  const setRewards = useSetAtom(rewardsAtom);
+  const setTransactions = useSetAtom(transactionsAtom);
+  const setNotifications = useSetAtom(notificationsAtom);
+  const {
+    control,
+    handleSubmit,
+    formState: { errors },
+  } = useForm({
+    defaultValues: {
+      otp: '1234',
+    },
+  });
+
+  const completeLogin = handleSubmit(async ({ otp }) => {
+    setSubmitting(true);
+    try {
+      const verification = await authApi.verifyOtp(route.params.phone, otp);
+      const [loyalty, rewards, transactions, notifications] = await Promise.all([
+        userApi.getLoyaltySummary(),
+        rewardsApi.getRewards(),
+        transactionApi.getTransactions(),
+        userApi.getNotifications(),
+      ]);
+
+      setAuth({
+        isHydrated: true,
+        isAuthenticated: verification.success,
+        token: verification.token,
+        refreshToken: verification.refreshToken,
+        pendingPhone: route.params.phone,
+      });
+      setProfile(verification.profile);
+      setLoyalty(loyalty);
+      setRewards(rewards);
+      setTransactions(transactions);
+      setNotifications(notifications);
+
+      await AsyncStorage.setItem(
+        SESSION_STORAGE_KEY,
+        JSON.stringify({
+          token: verification.token,
+          refreshToken: verification.refreshToken,
+          phone: route.params.phone,
+        }),
+      );
+
+      navigation.reset({
+        index: 0,
+        routes: [{ name: 'Dashboard' }],
+      });
+    } finally {
+      setSubmitting(false);
+    }
+  });
+
+  return (
+    <View style={styles.container}>
+      <Surface style={styles.card} elevation={0}>
+        <Text variant="headlineSmall" style={styles.title}>
+          Verify OTP
+        </Text>
+        <Text variant="bodyLarge" style={styles.subtitle}>
+          Enter the 4-digit code sent to {route.params.phone}
+        </Text>
+
+        <Controller
+          control={control}
+          name="otp"
+          rules={{
+            required: 'OTP is required',
+            minLength: {
+              value: 4,
+              message: 'Enter the 4-digit OTP',
+            },
+          }}
+          render={({ field: { onChange, value } }) => (
+            <TextInput
+              mode="outlined"
+              label="OTP"
+              value={value}
+              onChangeText={onChange}
+              keyboardType="number-pad"
+              maxLength={4}
+              style={styles.input}
+            />
+          )}
+        />
+        <HelperText type="error" visible={Boolean(errors.otp)}>
+          {errors.otp?.message}
+        </HelperText>
+
+        <Button
+          mode="contained"
+          onPress={completeLogin}
+          loading={submitting}
+          style={styles.primaryButton}
+          contentStyle={styles.buttonContent}
+        >
+          Continue
+        </Button>
+
+        <Button mode="text" onPress={() => navigation.goBack()} textColor={palette.primary}>
+          Edit phone number
+        </Button>
+      </Surface>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#F7F8FD',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.xl,
+  },
+  card: {
+    backgroundColor: '#FFFFFF',
+    borderRadius: radii.lg,
+    padding: spacing.xl,
+    gap: spacing.sm,
+    ...shadows.card,
+  },
+  title: {
+    color: palette.text,
+    fontWeight: '800',
+  },
+  subtitle: {
+    color: palette.textMuted,
+    lineHeight: 24,
+    marginBottom: spacing.sm,
+  },
+  input: {
+    backgroundColor: palette.surface,
+  },
+  primaryButton: {
+    marginTop: spacing.sm,
+    borderRadius: radii.md,
+    backgroundColor: palette.primary,
+  },
+  buttonContent: {
+    minHeight: 52,
+  },
+});
