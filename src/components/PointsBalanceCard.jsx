@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { LinearGradient } from 'expo-linear-gradient';
-import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
+import { useEffect, useRef, useState } from "react";
+import { StyleSheet, View } from "react-native";
+import { ProgressBar, Text } from "react-native-paper";
 import Animated, {
   Easing,
   FadeInDown,
@@ -10,11 +11,10 @@ import Animated, {
   withRepeat,
   withSequence,
   withTiming,
-} from 'react-native-reanimated';
-import { ProgressBar, Text } from 'react-native-paper';
+} from "react-native-reanimated";
 
-import { AnimatedScalePressable } from './AnimatedScalePressable';
-import { palette, radii, shadows, spacing } from '../constants/tokens';
+import { palette, radii, shadows, spacing } from "../constants/tokens";
+import { AnimatedScalePressable } from "./AnimatedScalePressable";
 
 export function PointsBalanceCard({
   points,
@@ -66,29 +66,41 @@ export function PointsBalanceCard({
   return (
     <Animated.View entering={FadeInDown.duration(400)} style={cardStyle}>
       <LinearGradient
-        colors={[palette.primary, '#6C7BFF', '#5160F0']}
+        colors={[palette.primary, "#6C7BFF", "#5160F0"]}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={styles.card}
       >
         <View style={styles.headerRow}>
           <View style={styles.iconWrap}>
-            <MaterialCommunityIcons name="wallet-outline" size={26} color={palette.primary} />
+            <MaterialCommunityIcons
+              name="wallet-outline"
+              size={26}
+              color={palette.primary}
+            />
           </View>
-          <AnimatedScalePressable style={styles.historyButton} onPress={onHistoryPress}>
-            <MaterialCommunityIcons name="chart-timeline-variant" size={18} color="#FFFFFF" />
+          <AnimatedScalePressable
+            style={styles.historyButton}
+            onPress={onHistoryPress}
+          >
+            <MaterialCommunityIcons
+              name="chart-timeline-variant"
+              size={18}
+              color="#FFFFFF"
+            />
             <Text variant="labelMedium" style={styles.historyText}>
               Points History
             </Text>
           </AnimatedScalePressable>
         </View>
-
-        <Text variant="bodyMedium" style={styles.caption}>
-          Your Points Balance
-        </Text>
-        <Text variant="displaySmall" style={styles.points}>
-          {displayPoints}
-        </Text>
+        <View style={styles.headerRow}>
+          <Text variant="bodyMedium" style={styles.caption}>
+            Your Points Balance
+          </Text>
+          <Text variant="displaySmall" style={styles.points}>
+            {displayPoints}
+          </Text>
+        </View>
         <Text variant="bodyMedium" style={styles.subtleText}>
           Keep earning to unlock more premium rewards.
         </Text>
@@ -102,7 +114,11 @@ export function PointsBalanceCard({
               {nextTierPoints - points} to next tier
             </Text>
           </View>
-          <ProgressBar progress={progress} color="#FFFFFF" style={styles.progressBar} />
+          <ProgressBar
+            progress={progress}
+            color="#FFFFFF"
+            style={styles.progressBar}
+          />
         </View>
       </LinearGradient>
     </Animated.View>
@@ -117,59 +133,59 @@ const styles = StyleSheet.create({
     ...shadows.card,
   },
   headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
   iconWrap: {
     width: 54,
     height: 54,
     borderRadius: radii.pill,
-    backgroundColor: '#FFFFFF',
-    alignItems: 'center',
-    justifyContent: 'center',
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
   },
   historyButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
+    flexDirection: "row",
+    alignItems: "center",
     gap: 8,
-    backgroundColor: 'rgba(255,255,255,0.14)',
+    backgroundColor: "rgba(255,255,255,0.14)",
     borderRadius: radii.md,
     paddingHorizontal: spacing.md,
     paddingVertical: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.12)',
+    borderColor: "rgba(255,255,255,0.12)",
   },
   historyText: {
-    color: '#FFFFFF',
-    fontWeight: '600',
+    color: "#FFFFFF",
+    fontWeight: "600",
   },
   caption: {
-    color: 'rgba(255,255,255,0.82)',
+    color: "rgba(255,255,255,0.82)",
     marginTop: spacing.sm,
   },
   points: {
-    color: '#FFFFFF',
-    fontWeight: '800',
+    color: "#FFFFFF",
+    fontWeight: "800",
     lineHeight: 52,
   },
   subtleText: {
-    color: 'rgba(255,255,255,0.9)',
+    color: "rgba(255,255,255,0.9)",
   },
   progressWrap: {
-    marginTop: spacing.sm,
+    marginTop: spacing.xs,
     gap: spacing.xs,
   },
   progressRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+    flexDirection: "row",
+    justifyContent: "space-between",
   },
   progressLabel: {
-    color: '#FFFFFF',
+    color: "#FFFFFF",
   },
   progressBar: {
     height: 9,
     borderRadius: radii.pill,
-    backgroundColor: 'rgba(255,255,255,0.18)',
+    backgroundColor: "rgba(255,255,255,0.18)",
   },
 });

@@ -1,15 +1,12 @@
-import { mockDelay } from './apiClient';
-import { mockRewards } from '../utils/mockData';
+import { apiClient } from "./apiClient";
 
 export const rewardsApi = {
   async getRewards() {
-    return mockDelay(mockRewards);
+    const response = await apiClient.get("/rewards");
+    return response.data;
   },
   async redeemReward(rewardId) {
-    return mockDelay({
-      success: true,
-      rewardId,
-      message: 'Reward redeemed successfully.',
-    });
+    const response = await apiClient.post(`/rewards/${rewardId}/redeem`);
+    return response.data;
   },
 };

@@ -1,9 +1,9 @@
-import { StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
+import { StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 
+import { palette, radii, spacing } from '../constants/tokens';
 import { AnimatedScalePressable } from './AnimatedScalePressable';
-import { palette, radii, shadows, spacing } from '../constants/tokens';
 
 export function RewardCard({ item, onPress }) {
   return (
@@ -39,7 +39,7 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     gap: spacing.sm,
     marginRight: spacing.md,
-    ...shadows.card,
+    // ...shadows.card,
   },
   iconWrap: {
     width: 58,

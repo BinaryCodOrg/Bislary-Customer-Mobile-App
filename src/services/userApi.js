@@ -1,14 +1,20 @@
-import { mockDelay } from './apiClient';
-import { mockLoyalty, mockProfile, mockNotifications } from '../utils/mockData';
+import { apiClient } from "./apiClient";
 
 export const userApi = {
   async getProfile() {
-    return mockDelay(mockProfile);
+    const response = await apiClient.get("/users/me");
+    return response.data;
   },
   async getLoyaltySummary() {
-    return mockDelay(mockLoyalty);
+    const response = await apiClient.get("/loyalty/summary");
+    return response.data;
   },
   async getNotifications() {
-    return mockDelay(mockNotifications);
+    const response = await apiClient.get("/notifications");
+    return response.data;
+  },
+  async scanQr() {
+    const response = await apiClient.post("/loyalty/scan");
+    return response.data;
   },
 };

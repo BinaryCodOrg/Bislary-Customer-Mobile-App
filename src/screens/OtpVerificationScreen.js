@@ -6,6 +6,7 @@ import { Button, HelperText, Surface, Text, TextInput } from 'react-native-paper
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { authApi } from '../services/authApi';
+import { API_BASE_URL } from '../services/apiClient';
 import { rewardsApi } from '../services/rewardsApi';
 import { transactionApi } from '../services/transactionApi';
 import { userApi } from '../services/userApi';
@@ -23,6 +24,7 @@ const SESSION_STORAGE_KEY = 'water-loyalty-session';
 
 export function OtpVerificationScreen({ navigation, route }) {
   const [submitting, setSubmitting] = useState(false);
+  const [requestError, setRequestError] = useState('');
   const setAuth = useSetAtom(authAtom);
   const setProfile = useSetAtom(profileAtom);
   const setLoyalty = useSetAtom(loyaltyAtom);
@@ -41,6 +43,7 @@ export function OtpVerificationScreen({ navigation, route }) {
 
   const completeLogin = handleSubmit(async ({ otp }) => {
     setSubmitting(true);
+    setRequestError('');
     try {
       const verification = await authApi.verifyOtp(route.params.phone, otp);
       const [loyalty, rewards, transactions, notifications] = await Promise.all([
@@ -76,6 +79,14 @@ export function OtpVerificationScreen({ navigation, route }) {
         index: 0,
         routes: [{ name: 'Dashboard' }],
       });
+    } catch (error) {
+      const backendMessage = error.response?.data?.message;
+      const fallbackMessage =
+        'Unable to verify OTP. Check backend connectivity and try again.';
+
+      setRequestError(
+        `${backendMessage || fallbackMessage} API: ${API_BASE_URL}`,
+      );
     } finally {
       setSubmitting(false);
     }
@@ -115,6 +126,9 @@ export function OtpVerificationScreen({ navigation, route }) {
         />
         <HelperText type="error" visible={Boolean(errors.otp)}>
           {errors.otp?.message}
+        </HelperText>
+        <HelperText type="error" visible={Boolean(requestError)}>
+          {requestError}
         </HelperText>
 
         <Button

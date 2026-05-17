@@ -1,8 +1,8 @@
-import { mockDelay } from './apiClient';
-import { mockTransactions } from '../utils/mockData';
+import { apiClient } from "./apiClient";
 
 export const transactionApi = {
   async getTransactions() {
-    return mockDelay(mockTransactions);
+    const response = await apiClient.get("/loyalty/transactions");
+    return response.data;
   },
 };

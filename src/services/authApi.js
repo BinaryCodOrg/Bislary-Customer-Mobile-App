@@ -1,26 +1,16 @@
-import { mockDelay } from './apiClient';
-import { mockProfile } from '../utils/mockData';
+import { apiClient } from "./apiClient";
 
 export const authApi = {
   async requestOtp(phone) {
-    return mockDelay({
-      success: true,
-      phone,
-      message: 'OTP sent successfully.',
-    });
+    const response = await apiClient.post("/auth/otp/request", { phone });
+    return response.data;
   },
   async verifyOtp(phone, otp) {
-    const isValid = otp.length === 4;
-
-    return mockDelay({
-      success: isValid,
-      token: isValid ? 'mock-jwt-token' : '',
-      refreshToken: isValid ? 'mock-refresh-token' : '',
-      profile: mockProfile,
-      phone,
-    });
+    const response = await apiClient.post("/auth/otp/verify", { phone, otp });
+    return response.data;
   },
   async logout() {
-    return mockDelay({ success: true });
+    const response = await apiClient.post("/auth/logout");
+    return response.data;
   },
 };

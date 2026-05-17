@@ -11,6 +11,7 @@ export function RedeemModal({
   pointsBalance,
   onClose,
   onConfirm,
+  loading = false,
 }) {
   if (!reward) {
     return null;
@@ -63,7 +64,7 @@ export function RedeemModal({
           : 'You need a few more points before this reward becomes available.'}
       </Text>
 
-      <Button mode="contained" onPress={onConfirm} disabled={!canRedeem}>
+      <Button mode="contained" onPress={onConfirm} disabled={!canRedeem || loading} loading={loading}>
         Confirm redemption
       </Button>
     </AppBottomSheet>
