@@ -31,6 +31,7 @@ npm run seed
 ```
 
 This resets and recreates the demo data, including:
+
 - `Amit Kumar`
 - phone: `+91 98765 43210`
 - referral code: `AMIT50`

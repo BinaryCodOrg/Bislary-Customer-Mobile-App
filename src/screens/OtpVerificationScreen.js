@@ -6,7 +6,7 @@ import { Button, HelperText, Surface, Text, TextInput } from 'react-native-paper
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 import { authApi } from '../services/authApi';
-import { API_BASE_URL } from '../services/apiClient';
+import { getApiErrorMessage } from '../services/apiClient';
 import { rewardsApi } from '../services/rewardsApi';
 import { transactionApi } from '../services/transactionApi';
 import { userApi } from '../services/userApi';
@@ -80,12 +80,11 @@ export function OtpVerificationScreen({ navigation, route }) {
         routes: [{ name: 'Dashboard' }],
       });
     } catch (error) {
-      const backendMessage = error.response?.data?.message;
       const fallbackMessage =
         'Unable to verify OTP. Check backend connectivity and try again.';
 
       setRequestError(
-        `${backendMessage || fallbackMessage} API: ${API_BASE_URL}`,
+        getApiErrorMessage(error, fallbackMessage),
       );
     } finally {
       setSubmitting(false);

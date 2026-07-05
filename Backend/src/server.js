@@ -11,8 +11,8 @@ async function startServer() {
       await ensureSeedData();
     }
 
-    app.listen(env.port, () => {
-      console.log(`Backend listening on port ${env.port}`);
+    app.listen(env.port, "0.0.0.0", () => {
+      console.log(`Backend listening on http://0.0.0.0:${env.port}`);
     });
   } catch (error) {
     console.error("Failed to start backend", error);

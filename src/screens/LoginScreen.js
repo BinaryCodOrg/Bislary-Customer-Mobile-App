@@ -7,7 +7,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { Button, HelperText, Surface, Text, TextInput } from 'react-native-paper';
 
 import { authApi } from '../services/authApi';
-import { API_BASE_URL } from '../services/apiClient';
+import { getApiErrorMessage } from '../services/apiClient';
 import { authAtom } from '../store/atoms';
 import { palette, radii, shadows, spacing } from '../constants/tokens';
 
@@ -33,12 +33,11 @@ export function LoginScreen({ navigation }) {
       setAuth((current) => ({ ...current, pendingPhone: phone }));
       navigation.navigate('Otp', { phone });
     } catch (error) {
-      const backendMessage = error.response?.data?.message;
       const fallbackMessage =
         'Unable to send OTP. Check that the backend is running and reachable from this device.';
 
       setRequestError(
-        `${backendMessage || fallbackMessage} API: ${API_BASE_URL}`,
+        getApiErrorMessage(error, fallbackMessage),
       );
     } finally {
       setSubmitting(false);
