@@ -1,15 +1,22 @@
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
-import { useSetAtom } from 'jotai';
-import { Controller, useForm } from 'react-hook-form';
-import { Button, HelperText, Surface, Text, TextInput } from 'react-native-paper';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { useSetAtom } from "jotai";
+import { useState } from "react";
+import { Controller, useForm } from "react-hook-form";
+import { StyleSheet, View } from "react-native";
+import {
+  Button,
+  HelperText,
+  Surface,
+  Text,
+  TextInput,
+} from "react-native-paper";
 
-import { authApi } from '../services/authApi';
-import { getApiErrorMessage } from '../services/apiClient';
-import { rewardsApi } from '../services/rewardsApi';
-import { transactionApi } from '../services/transactionApi';
-import { userApi } from '../services/userApi';
+import { palette, radii, shadows, spacing } from "../constants/tokens";
+import { getApiErrorMessage } from "../services/apiClient";
+import { authApi } from "../services/authApi";
+import { rewardsApi } from "../services/rewardsApi";
+import { transactionApi } from "../services/transactionApi";
+import { userApi } from "../services/userApi";
 import {
   authAtom,
   loyaltyAtom,
@@ -17,14 +24,13 @@ import {
   profileAtom,
   rewardsAtom,
   transactionsAtom,
-} from '../store/atoms';
-import { palette, radii, shadows, spacing } from '../constants/tokens';
+} from "../store/atoms";
 
-const SESSION_STORAGE_KEY = 'water-loyalty-session';
+const SESSION_STORAGE_KEY = "water-loyalty-session";
 
 export function OtpVerificationScreen({ navigation, route }) {
   const [submitting, setSubmitting] = useState(false);
-  const [requestError, setRequestError] = useState('');
+  const [requestError, setRequestError] = useState("");
   const setAuth = useSetAtom(authAtom);
   const setProfile = useSetAtom(profileAtom);
   const setLoyalty = useSetAtom(loyaltyAtom);
@@ -37,21 +43,33 @@ export function OtpVerificationScreen({ navigation, route }) {
     formState: { errors },
   } = useForm({
     defaultValues: {
-      otp: '1234',
+      otp: "1234",
     },
   });
 
   const completeLogin = handleSubmit(async ({ otp }) => {
     setSubmitting(true);
-    setRequestError('');
+    setRequestError("");
     try {
       const verification = await authApi.verifyOtp(route.params.phone, otp);
-      const [loyalty, rewards, transactions, notifications] = await Promise.all([
-        userApi.getLoyaltySummary(),
-        rewardsApi.getRewards(),
-        transactionApi.getTransactions(),
-        userApi.getNotifications(),
-      ]);
+
+      await AsyncStorage.setItem(
+        SESSION_STORAGE_KEY,
+        JSON.stringify({
+          token: verification.token,
+          refreshToken: verification.refreshToken,
+          phone: route.params.phone,
+        }),
+      );
+
+      const [loyalty, rewards, transactions, notifications] = await Promise.all(
+        [
+          userApi.getLoyaltySummary(),
+          rewardsApi.getRewards(),
+          transactionApi.getTransactions(),
+          userApi.getNotifications(),
+        ],
+      );
 
       setAuth({
         isHydrated: true,
@@ -66,26 +84,15 @@ export function OtpVerificationScreen({ navigation, route }) {
       setTransactions(transactions);
       setNotifications(notifications);
 
-      await AsyncStorage.setItem(
-        SESSION_STORAGE_KEY,
-        JSON.stringify({
-          token: verification.token,
-          refreshToken: verification.refreshToken,
-          phone: route.params.phone,
-        }),
-      );
-
       navigation.reset({
         index: 0,
-        routes: [{ name: 'Dashboard' }],
+        routes: [{ name: "Dashboard" }],
       });
     } catch (error) {
       const fallbackMessage =
-        'Unable to verify OTP. Check backend connectivity and try again.';
+        "Unable to verify OTP. Check backend connectivity and try again.";
 
-      setRequestError(
-        getApiErrorMessage(error, fallbackMessage),
-      );
+      setRequestError(getApiErrorMessage(error, fallbackMessage));
     } finally {
       setSubmitting(false);
     }
@@ -105,10 +112,10 @@ export function OtpVerificationScreen({ navigation, route }) {
           control={control}
           name="otp"
           rules={{
-            required: 'OTP is required',
+            required: "OTP is required",
             minLength: {
               value: 4,
-              message: 'Enter the 4-digit OTP',
+              message: "Enter the 4-digit OTP",
             },
           }}
           render={({ field: { onChange, value } }) => (
@@ -140,7 +147,11 @@ export function OtpVerificationScreen({ navigation, route }) {
           Continue
         </Button>
 
-        <Button mode="text" onPress={() => navigation.goBack()} textColor={palette.primary}>
+        <Button
+          mode="text"
+          onPress={() => navigation.goBack()}
+          textColor={palette.primary}
+        >
           Edit phone number
         </Button>
       </Surface>
@@ -151,12 +162,12 @@ export function OtpVerificationScreen({ navigation, route }) {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#F7F8FD',
-    justifyContent: 'center',
+    backgroundColor: "#F7F8FD",
+    justifyContent: "center",
     paddingHorizontal: spacing.xl,
   },
   card: {
-    backgroundColor: '#FFFFFF',
+    backgroundColor: "#FFFFFF",
     borderRadius: radii.lg,
     padding: spacing.xl,
     gap: spacing.sm,
@@ -164,7 +175,7 @@ const styles = StyleSheet.create({
   },
   title: {
     color: palette.text,
-    fontWeight: '800',
+    fontWeight: "800",
   },
   subtitle: {
     color: palette.textMuted,

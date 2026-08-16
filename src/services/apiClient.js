@@ -68,14 +68,18 @@ async function getAuthHeaders() {
     "Content-Type": "application/json",
   };
 
-  const session = await AsyncStorage.getItem(SESSION_STORAGE_KEY);
+  try {
+    const session = await AsyncStorage.getItem(SESSION_STORAGE_KEY);
 
-  if (session) {
-    const parsed = JSON.parse(session);
+    if (session) {
+      const parsed = JSON.parse(session);
 
-    if (parsed?.token) {
-      headers.Authorization = `Bearer ${parsed.token}`;
+      if (parsed?.token) {
+        headers.Authorization = `Bearer ${parsed.token}`;
+      }
     }
+  } catch {
+    // AsyncStorage may be unavailable before native modules load (e.g. during login).
   }
 
   return headers;
