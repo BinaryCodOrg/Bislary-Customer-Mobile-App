@@ -15,10 +15,26 @@ const {
 
 const authRouter = express.Router();
 
-authRouter.post("/otp/request", requestOtpValidation, validateRequest, requestOtpHandler);
-authRouter.post("/otp/verify", verifyOtpValidation, validateRequest, verifyOtpHandler);
+authRouter.post(
+  "/otp/request",
+  requestOtpValidation,
+  validateRequest,
+  requestOtpHandler,
+);
+authRouter.post(
+  "/otp/verify",
+  verifyOtpValidation,
+  validateRequest,
+  verifyOtpHandler,
+);
 authRouter.post("/refresh", refreshValidation, validateRequest, refreshHandler);
-authRouter.post("/logout", authMiddleware, logoutValidation, validateRequest, logoutHandler);
+authRouter.post(
+  "/logout",
+  authMiddleware,
+  logoutValidation,
+  validateRequest,
+  logoutHandler,
+);
 
 module.exports = {
   authRouter,

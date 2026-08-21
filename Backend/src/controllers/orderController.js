@@ -9,19 +9,23 @@ const {
   formatNotification,
   formatTransaction,
 } = require("../utils/formatters");
-const { createNotification, createTransaction } = require("../services/activityService");
+const {
+  createNotification,
+  createTransaction,
+} = require("../services/activityService");
 
 const createBottleOrderValidation = [
   body("quantity")
     .isInt({ min: 1, max: 20 })
     .withMessage("Quantity must be between 1 and 20"),
   body("address").optional().trim(),
+  body("orderType").optional().trim(),
 ];
 
 const createBottleOrderHandler = asyncHandler(async (req, res) => {
   const quantity = Number(req.body.quantity);
   const address = req.body.address || req.user.address;
-  const earnedPoints = quantity * 10;
+  const earnedPoints = 1 * 10;
 
   const order = await BottleOrder.create({
     userId: req.user._id,
@@ -49,7 +53,7 @@ const createBottleOrderHandler = asyncHandler(async (req, res) => {
   const notification = await createNotification({
     userId: req.user._id,
     title: "Bottle order confirmed",
-    body: `${quantity} new 19L bottle${quantity > 1 ? "s have" : " has"} been ordered successfully.`,
+    body: `${quantity} ${req.body.orderType} 19L bottle${quantity > 1 ? "s have" : " has"} been ordered successfully.`,
   });
 
   res.status(201).json({

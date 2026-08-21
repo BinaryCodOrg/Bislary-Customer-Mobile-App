@@ -42,3 +42,5 @@ app-example
 # generated native folders
 /ios
 /android
+/Backend/.env
+/Backend/node_modules

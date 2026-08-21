@@ -1,16 +1,16 @@
-import { useEffect } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { NavigationContainer } from '@react-navigation/native';
-import { createNativeStackNavigator } from '@react-navigation/native-stack';
-import { useAtom, useSetAtom } from 'jotai';
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { NavigationContainer } from "@react-navigation/native";
+import { createNativeStackNavigator } from "@react-navigation/native-stack";
+import { useAtom, useSetAtom } from "jotai";
+import { useEffect } from "react";
 
-import { HomeDashboard } from '../screens/HomeDashboard';
-import { LoginScreen } from '../screens/LoginScreen';
-import { OtpVerificationScreen } from '../screens/OtpVerificationScreen';
-import { SplashScreen } from '../screens/SplashScreen';
-import { rewardsApi } from '../services/rewardsApi';
-import { transactionApi } from '../services/transactionApi';
-import { userApi } from '../services/userApi';
+import { HomeDashboard } from "../screens/HomeDashboard";
+import { LoginScreen } from "../screens/LoginScreen";
+import { OtpVerificationScreen } from "../screens/OtpVerificationScreen";
+import { SplashScreen } from "../screens/SplashScreen";
+import { rewardsApi } from "../services/rewardsApi";
+import { transactionApi } from "../services/transactionApi";
+import { userApi } from "../services/userApi";
 import {
   authAtom,
   loyaltyAtom,
@@ -18,11 +18,11 @@ import {
   profileAtom,
   rewardsAtom,
   transactionsAtom,
-} from '../store/atoms';
-import { useAppTheme } from '../theme';
+} from "../store/atoms";
+import { useAppTheme } from "../theme";
 
 const Stack = createNativeStackNavigator();
-const SESSION_STORAGE_KEY = 'water-loyalty-session';
+const SESSION_STORAGE_KEY = "water-loyalty-session";
 
 export function AppNavigator() {
   const { navigationTheme } = useAppTheme();
@@ -42,6 +42,17 @@ export function AppNavigator() {
         const parsed = storedSession ? JSON.parse(storedSession) : null;
 
         if (parsed?.token) {
+          // 1. First set auth state so API client interceptors pick up the token
+          setAuth({
+            isHydrated: false, // Keep false while fetching profile/dashboard data
+            isAuthenticated: true,
+            token: parsed.token,
+            refreshToken: parsed.refreshToken ?? "",
+            pendingPhone: parsed.phone ?? "",
+            pendingEmail: parsed.email ?? "",
+          });
+
+          // 2. Fetch authenticated user data
           const [profile, loyalty, rewards, transactions, notifications] =
             await Promise.all([
               userApi.getProfile(),
@@ -51,37 +62,37 @@ export function AppNavigator() {
               userApi.getNotifications(),
             ]);
 
-          if (!isMounted) {
-            return;
-          }
+          if (!isMounted) return;
 
           setProfile(profile);
           setLoyalty(loyalty);
           setRewards(rewards);
           setTransactions(transactions);
           setNotifications(notifications);
-          setAuth({
-            isHydrated: true,
-            isAuthenticated: true,
-            token: parsed.token,
-            refreshToken: parsed.refreshToken ?? '',
-            pendingPhone: parsed.phone ?? '',
-          });
+
+          // 3. Mark as hydrated once data is loaded so Splash screen dismisses safely
+          setAuth((current) => ({ ...current, isHydrated: true }));
           return;
         }
 
         if (isMounted) {
           setAuth((current) => ({ ...current, isHydrated: true }));
         }
-      } catch {
+      } catch (error) {
+        console.error("Auto-login bootstrap failed:", error);
+
+        // Clear invalid/expired session data on failure
+        await AsyncStorage.removeItem(SESSION_STORAGE_KEY);
+
         if (isMounted) {
-          setAuth((current) => ({
-            ...current,
+          setAuth({
             isHydrated: true,
             isAuthenticated: false,
-            token: '',
-            refreshToken: '',
-          }));
+            token: "",
+            refreshToken: "",
+            pendingPhone: "",
+            pendingEmail: "",
+          });
         }
       }
     };
@@ -103,7 +114,9 @@ export function AppNavigator() {
 
   return (
     <NavigationContainer theme={navigationTheme}>
-      <Stack.Navigator screenOptions={{ headerShown: false, animation: 'fade' }}>
+      <Stack.Navigator
+        screenOptions={{ headerShown: false, animation: "fade" }}
+      >
         {!auth.isHydrated ? (
           <Stack.Screen name="Splash" component={SplashScreen} />
         ) : auth.isAuthenticated ? (

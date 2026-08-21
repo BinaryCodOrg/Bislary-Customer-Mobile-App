@@ -27,17 +27,22 @@ export function LoginScreen({ navigation }) {
     formState: { errors },
   } = useForm({
     defaultValues: {
-      phone: "+91 98765 43210",
+      email: "",
+      phone: "+92",
     },
   });
 
-  const onSubmit = handleSubmit(async ({ phone }) => {
+  const onSubmit = handleSubmit(async ({ email, phone }) => {
     setSubmitting(true);
     setRequestError("");
     try {
-      await authApi.requestOtp(phone);
-      setAuth((current) => ({ ...current, pendingPhone: phone }));
-      navigation.navigate("Otp", { phone });
+      await authApi.requestOtp(email, phone);
+      setAuth((current) => ({
+        ...current,
+        pendingEmail: email,
+        pendingPhone: phone,
+      }));
+      navigation.navigate("Otp", { email, phone });
     } catch (error) {
       const fallbackMessage =
         "Unable to send OTP. Check that the backend is running and reachable from this device.";
@@ -78,8 +83,35 @@ export function LoginScreen({ navigation }) {
 
         <Surface style={styles.formCard} elevation={0}>
           <Text variant="titleLarge" style={styles.formTitle}>
-            Sign in with phone
+            Sign in
           </Text>
+          <Controller
+            control={control}
+            name="email"
+            rules={{
+              required: "Email is required",
+              pattern: {
+                value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+                message: "Enter a valid email address",
+              },
+            }}
+            render={({ field: { onChange, value } }) => (
+              <TextInput
+                mode="outlined"
+                label="Email"
+                value={value.toLowerCase()}
+                onChangeText={onChange}
+                keyboardType="email-address"
+                left={<TextInput.Icon icon="email-outline" />}
+                style={styles.input}
+              />
+            )}
+          />
+          {Boolean(errors.email) ? (
+            <HelperText type="error" visible={Boolean(errors.email)}>
+              {errors.email?.message}
+            </HelperText>
+          ) : null}
           <Controller
             control={control}
             name="phone"
@@ -102,9 +134,12 @@ export function LoginScreen({ navigation }) {
               />
             )}
           />
-          <HelperText type="error" visible={Boolean(errors.phone)}>
-            {errors.phone?.message}
-          </HelperText>
+          {Boolean(errors.phone) ? (
+            <HelperText type="error" visible={Boolean(errors.phone)}>
+              {errors.phone?.message}
+            </HelperText>
+          ) : null}
+
           <HelperText type="error" visible={Boolean(requestError)}>
             {requestError}
           </HelperText>

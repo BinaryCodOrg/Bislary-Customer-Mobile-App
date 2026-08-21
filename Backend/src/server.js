@@ -7,9 +7,9 @@ async function startServer() {
   try {
     await connectDatabase();
 
-    if (env.autoSeed) {
-      await ensureSeedData();
-    }
+    // if (env.autoSeed) {
+    //   await ensureSeedData();
+    // }
 
     app.listen(env.port, "0.0.0.0", () => {
       console.log(`Backend listening on http://0.0.0.0:${env.port}`);

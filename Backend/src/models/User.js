@@ -4,17 +4,24 @@ const userSchema = new mongoose.Schema(
   {
     name: {
       type: String,
-      required: true,
     },
     phone: {
       type: String,
       required: true,
       unique: true,
-      index: true,
+    },
+    email: {
+      type: String,
+      unique: true,
+      required: true,
+    },
+    isVerified: {
+      type: Boolean,
+      default: false,
     },
     address: {
       type: String,
-      default: "Home, Sector 14",
+      default: "",
     },
     avatarInitials: {
       type: String,
@@ -22,7 +29,6 @@ const userSchema = new mongoose.Schema(
     },
     referralCode: {
       type: String,
-      required: true,
       unique: true,
     },
     tier: {

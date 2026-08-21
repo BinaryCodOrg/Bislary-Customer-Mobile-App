@@ -17,4 +17,8 @@ export const userApi = {
     const response = await apiClient.post("/loyalty/scan");
     return response.data;
   },
+  async updateProfile(obj) {
+    const response = await apiClient.patch("/users", obj);
+    return response.data;
+  },
 };

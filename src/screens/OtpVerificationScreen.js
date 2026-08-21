@@ -51,13 +51,18 @@ export function OtpVerificationScreen({ navigation, route }) {
     setSubmitting(true);
     setRequestError("");
     try {
-      const verification = await authApi.verifyOtp(route.params.phone, otp);
+      const verification = await authApi.verifyOtp(
+        route.params.email,
+        route.params.phone,
+        otp,
+      );
 
       await AsyncStorage.setItem(
         SESSION_STORAGE_KEY,
         JSON.stringify({
           token: verification.token,
           refreshToken: verification.refreshToken,
+          email: route.params.email,
           phone: route.params.phone,
         }),
       );
@@ -77,17 +82,19 @@ export function OtpVerificationScreen({ navigation, route }) {
         token: verification.token,
         refreshToken: verification.refreshToken,
         pendingPhone: route.params.phone,
+        pendingEmail: route.params.email,
       });
+
       setProfile(verification.profile);
       setLoyalty(loyalty);
       setRewards(rewards);
       setTransactions(transactions);
       setNotifications(notifications);
 
-      navigation.reset({
-        index: 0,
-        routes: [{ name: "Dashboard" }],
-      });
+      // navigation.reset({
+      //   index: 0,
+      //   routes: [{ name: "Dashboard" }],
+      // });
     } catch (error) {
       const fallbackMessage =
         "Unable to verify OTP. Check backend connectivity and try again.";
@@ -105,7 +112,7 @@ export function OtpVerificationScreen({ navigation, route }) {
           Verify OTP
         </Text>
         <Text variant="bodyLarge" style={styles.subtitle}>
-          Enter the 4-digit code sent to {route.params.phone}
+          Enter the 4-digit code sent to {route.params.email}
         </Text>
 
         <Controller
@@ -152,7 +159,7 @@ export function OtpVerificationScreen({ navigation, route }) {
           onPress={() => navigation.goBack()}
           textColor={palette.primary}
         >
-          Edit phone number
+          Edit email address
         </Button>
       </Surface>
     </View>

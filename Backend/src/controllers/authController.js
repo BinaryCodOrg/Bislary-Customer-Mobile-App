@@ -14,36 +14,54 @@ const { formatProfile } = require("../utils/formatters");
 const { ApiError } = require("../utils/ApiError");
 
 const requestOtpValidation = [
+  body("email")
+    .trim()
+    .notEmpty()
+    .withMessage("Email is required")
+    .isEmail()
+    .withMessage("Invalid email address"),
   body("phone").trim().notEmpty().withMessage("Phone is required"),
 ];
 
 const verifyOtpValidation = [
+  body("email")
+    .trim()
+    .notEmpty()
+    .withMessage("Email is required")
+    .isEmail()
+    .withMessage("Invalid email address"),
   body("phone").trim().notEmpty().withMessage("Phone is required"),
   body("otp").trim().isLength({ min: 4, max: 6 }).withMessage("OTP is invalid"),
 ];
 
 const refreshValidation = [
-  body("refreshToken").trim().notEmpty().withMessage("Refresh token is required"),
+  body("refreshToken")
+    .trim()
+    .notEmpty()
+    .withMessage("Refresh token is required"),
 ];
 
 const logoutValidation = [];
 
 const requestOtpHandler = asyncHandler(async (req, res) => {
-  const payload = await requestOtp(req.body.phone);
+  const payload = await requestOtp(req.body.email, req.body.phone);
 
   res.json(payload);
 });
 
 const verifyOtpHandler = asyncHandler(async (req, res) => {
-  const { phone, otp } = req.body;
+  const { email, phone, otp } = req.body;
 
-  await verifyOtp(phone, otp);
-  const user = await ensureUser(phone);
+  await verifyOtp(email, phone, otp);
+  const user = await ensureUser(email, phone);
   const accessToken = generateAccessToken(user);
   const refreshToken = generateRefreshToken(user);
 
   user.refreshTokens = [...user.refreshTokens, refreshToken].slice(-5);
   await user.save();
+  
+  console.log(user, "userDetails");
+  console.log(formatProfile(user), "Formated user Details");
 
   res.json({
     success: true,
@@ -51,6 +69,7 @@ const verifyOtpHandler = asyncHandler(async (req, res) => {
     refreshToken,
     profile: formatProfile(user),
     phone,
+    email,
   });
 });
 

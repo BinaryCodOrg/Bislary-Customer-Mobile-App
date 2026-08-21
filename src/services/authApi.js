@@ -1,12 +1,12 @@
 import { apiClient } from "./apiClient";
 
 export const authApi = {
-  async requestOtp(phone) {
-    const response = await apiClient.post("/auth/otp/request", { phone });
+  async requestOtp(email, phone) {
+    const response = await apiClient.post("/auth/otp/request", { email, phone });
     return response.data;
   },
-  async verifyOtp(phone, otp) {
-    const response = await apiClient.post("/auth/otp/verify", { phone, otp });
+  async verifyOtp(email, phone, otp) {
+    const response = await apiClient.post("/auth/otp/verify", { email, phone, otp });
     return response.data;
   },
   async logout() {

@@ -35,9 +35,10 @@ function formatRelativeTime(dateValue) {
 
 function formatProfile(user) {
   return {
-    id: user._id.toString(),
+    // id: user._id.toString(),
     name: user.name,
     phone: user.phone,
+    email: user.email,
     referralCode: user.referralCode,
     address: user.address,
     avatarInitials: user.avatarInitials,
@@ -57,7 +58,7 @@ function formatLoyalty(wallet) {
 
 function formatReward(reward) {
   return {
-    id: reward._id.toString(),
+    // id: reward._id.toString(),
     title: reward.title,
     subtitle: reward.subtitle,
     pointsCost: reward.pointsCost,
@@ -68,7 +69,7 @@ function formatReward(reward) {
 
 function formatTransaction(transaction) {
   return {
-    id: transaction._id.toString(),
+    // id: transaction._id.toString(),
     title: transaction.title,
     date: formatDate(transaction.createdAt),
     points: transaction.points,
@@ -79,7 +80,7 @@ function formatTransaction(transaction) {
 
 function formatNotification(notification) {
   return {
-    id: notification._id.toString(),
+    // id: notification._id.toString(),
     title: notification.title,
     body: notification.body,
     time: formatRelativeTime(notification.createdAt),
@@ -89,7 +90,7 @@ function formatNotification(notification) {
 
 function formatBottleOrder(order) {
   return {
-    id: order._id.toString(),
+    // id: order._id.toString(),
     productType: order.productType,
     quantity: order.quantity,
     address: order.addressSnapshot,

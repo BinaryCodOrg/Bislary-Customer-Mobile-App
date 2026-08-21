@@ -44,6 +44,8 @@ async function ensureSeedData() {
     referralCode: "AMIT50",
     tier: "Silver",
     nextTier: "Gold",
+    email: "test1@mail.com",
+    phone: "+92 2322 332",
   });
 
   await LoyaltyWallet.findOneAndUpdate(
@@ -56,7 +58,9 @@ async function ensureSeedData() {
     },
   );
 
-  const transactionCount = await Transaction.countDocuments({ userId: user._id });
+  const transactionCount = await Transaction.countDocuments({
+    userId: user._id,
+  });
 
   if (!transactionCount) {
     await Transaction.insertMany([
@@ -93,7 +97,9 @@ async function ensureSeedData() {
     ]);
   }
 
-  const notificationCount = await Notification.countDocuments({ userId: user._id });
+  const notificationCount = await Notification.countDocuments({
+    userId: user._id,
+  });
 
   if (!notificationCount) {
     await Notification.insertMany([
@@ -131,7 +137,9 @@ async function ensureSeedData() {
     });
   }
 
-  const referralCount = await Referral.countDocuments({ referrerUserId: user._id });
+  const referralCount = await Referral.countDocuments({
+    referrerUserId: user._id,
+  });
 
   if (!referralCount) {
     await Referral.create({

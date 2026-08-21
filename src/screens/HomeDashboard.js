@@ -1,5 +1,5 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { useAtomValue, useSetAtom } from "jotai";
+import { useAtom } from "jotai";
 import { useMemo, useState } from "react";
 import {
   Image,
@@ -8,10 +8,21 @@ import {
   TouchableOpacity,
   View,
 } from "react-native";
-import { IconButton, Snackbar, Surface, Text } from "react-native-paper";
+import {
+  Button,
+  Dialog,
+  IconButton,
+  Portal,
+  Snackbar,
+  Surface,
+  Text,
+  TextInput,
+  TouchableRipple,
+} from "react-native-paper";
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
+import ShopLocationCard from "@/components/ShopLocationCard";
 import { AppBottomNav } from "../components/AppBottomNav";
 import { PointsBalanceCard } from "../components/PointsBalanceCard";
 import { QuickActionCard } from "../components/QuickActionCard";
@@ -19,8 +30,8 @@ import { RewardCard } from "../components/RewardCard";
 import { SectionTitle } from "../components/SectionTitle";
 import { TransactionListItem } from "../components/TransactionListItem";
 import { palette, radii, shadows, spacing } from "../constants/tokens";
-import { NotificationsModal } from "../modals/NotificationsModal";
 import { NewBottleOrderModal } from "../modals/NewBottleOrderModal";
+import { NotificationsModal } from "../modals/NotificationsModal";
 import { ProfileModal } from "../modals/ProfileModal";
 import { RedeemModal } from "../modals/RedeemModal";
 import { ReferralModal } from "../modals/ReferralModal";
@@ -39,20 +50,30 @@ import {
 } from "../store/atoms";
 
 export function HomeDashboard() {
-  const profile = useAtomValue(profileAtom);
-  const loyalty = useAtomValue(loyaltyAtom);
-  const rewards = useAtomValue(rewardsAtom);
-  const transactions = useAtomValue(transactionsAtom);
-  const notifications = useAtomValue(notificationsAtom);
-  const setLoyalty = useSetAtom(loyaltyAtom);
-  const setRewards = useSetAtom(rewardsAtom);
-  const setTransactions = useSetAtom(transactionsAtom);
-  const setNotifications = useSetAtom(notificationsAtom);
+  const [profile, setProfile] = useAtom(profileAtom);
+  const [loyalty, setLoyalty] = useAtom(loyaltyAtom);
+  const [rewards, setRewards] = useAtom(rewardsAtom);
+  const [transactions, setTransactions] = useAtom(transactionsAtom);
+  const [notifications, setNotifications] = useAtom(notificationsAtom);
+
   const [activeModal, setActiveModal] = useState("none");
   const [selectedReward, setSelectedReward] = useState(null);
   const [toastMessage, setToastMessage] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [actionLoading, setActionLoading] = useState(false);
+
+  // 1. Add state inside your component
+  const [snackbar, setSnackbar] = useState({
+    visible: false,
+    message: "",
+    error: false,
+  });
+  // Inside your Component:
+  const [isProfileModalVisible, setProfileModalVisible] = useState(false);
+  const [tempProfile, setTempProfile] = useState({
+    name: profile?.name || "",
+    address: profile?.address || "",
+  });
 
   const unreadCount = useMemo(
     () => notifications.filter((item) => !item.read).length,
@@ -116,6 +137,7 @@ export function HomeDashboard() {
       const response = await orderApi.createBottleOrder({
         quantity,
         address: profile.address,
+        orderType: "new",
       });
       await refreshActivityData();
       setToastMessage(response.message || "Bottle order created successfully.");
@@ -149,6 +171,77 @@ export function HomeDashboard() {
     }
   };
 
+  // Check if critical fields exist
+  const isProfileComplete = (userProfile) => {
+    return Boolean(userProfile?.name && userProfile?.address);
+  };
+
+  // Unified Press Handler
+  const handleRefillPress = () => {
+    if (isProfileComplete(profile)) {
+      executeOrder();
+    } else {
+      setProfileModalVisible(true);
+    }
+  };
+
+  const executeOrder = async () => {
+    try {
+      const orderPlaced = await orderApi.createBottleOrder({
+        quantity,
+        address: profile.address,
+        orderType: "refill",
+      });
+
+      console.log(orderPlaced);
+
+      if (orderPlaced.success) {
+        // 1. Update Loyalty Summary
+        if (orderPlaced.loyalty) {
+          setLoyalty(orderPlaced.loyalty);
+        }
+
+        // 2. Prepend new transaction to the top of the list
+        if (orderPlaced.transaction) {
+          setTransactions((prev) => [orderPlaced.transaction, ...(prev || [])]);
+        }
+
+        // 3. Prepend new notification to the top of the list
+        if (orderPlaced.notification) {
+          setNotifications((prev) => [
+            orderPlaced.notification,
+            ...(prev || []),
+          ]);
+        }
+
+        setToastMessage("🎉 Order placed successfully!");
+      }
+    } catch (error) {
+      console.error("Order placement failed:", error);
+      setToastMessage("🚨 Failed to place order. Please try again.");
+    }
+  };
+
+  const handleSaveProfileAndOrder = async () => {
+    try {
+      let payload = {
+        ...profile,
+        ...tempProfile,
+      };
+      // console.log("---------------", payload, "------------------");
+      // 1. Update Profile API
+      const updatedProfile = await userApi.updateProfile(payload);
+
+      setProfile(updatedProfile.profile); // Update global state/atom
+
+      // 2. Close Modal & Execute Order
+      setProfileModalVisible(false);
+      await executeOrder();
+    } catch (error) {
+      console.error("Failed to update profile & order:", error);
+    }
+  };
+
   return (
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <View style={styles.container}>
@@ -178,7 +271,7 @@ export function HomeDashboard() {
                   Good Morning,
                 </Text>
                 <Text variant="headlineSmall" style={styles.greetingName}>
-                  {profile.name} 👋
+                  {profile.name || "Hello, User"} 👋
                 </Text>
               </View>
             </View>
@@ -277,24 +370,74 @@ export function HomeDashboard() {
                   </Text>
                 </View>
               </View>
-
-              <Surface style={styles.refillButton} elevation={0}>
-                <MaterialCommunityIcons
-                  name="water-sync"
-                  size={35}
-                  color="#FFFFFF"
-                />
-                <View>
-                  <Text variant="titleMedium" style={styles.refillTitle}>
-                    REFILL NOW
-                  </Text>
-                  <Text variant="bodySmall" style={styles.refillSubtitle}>
-                    One click refill
-                  </Text>
-                </View>
-              </Surface>
+              {/* Touchable Wrapper around Surface */}
+              <TouchableOpacity onPress={handleRefillPress} activeOpacity={0.8}>
+                <Surface style={styles.refillButton} elevation={0}>
+                  <MaterialCommunityIcons
+                    name="water-sync"
+                    size={35}
+                    color="#FFFFFF"
+                  />
+                  <View>
+                    <Text variant="titleMedium" style={styles.refillTitle}>
+                      REFILL NOW
+                    </Text>
+                    <Text variant="bodySmall" style={styles.refillSubtitle}>
+                      One click refill
+                    </Text>
+                  </View>
+                </Surface>
+              </TouchableOpacity>
             </Surface>
           </Animated.View>
+
+          {/* Profile Details Dialog (React Native Paper) */}
+          <Portal>
+            <Dialog
+              visible={isProfileModalVisible}
+              onDismiss={() => setProfileModalVisible(false)}
+              style={{ borderRadius: 15, backgroundColor: "#FFFFFF" }}
+            >
+              <Dialog.Title>Complete Your Profile</Dialog.Title>
+              <Dialog.Content>
+                <Text variant="bodyMedium" style={{ marginBottom: 12 }}>
+                  Please provide your delivery details to proceed with the
+                  refill.
+                </Text>
+                <TextInput
+                  label="Full Name"
+                  value={tempProfile.name}
+                  onChangeText={(text) =>
+                    setTempProfile((prev) => ({ ...prev, name: text }))
+                  }
+                  mode="outlined"
+                  style={{ marginBottom: 10 }}
+                />
+                <TextInput
+                  label="Delivery Address"
+                  value={tempProfile.address}
+                  onChangeText={(text) =>
+                    setTempProfile((prev) => ({ ...prev, address: text }))
+                  }
+                  mode="outlined"
+                  multiline
+                />
+              </Dialog.Content>
+              <Dialog.Actions>
+                <Button onPress={() => setProfileModalVisible(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  mode="contained"
+                  onPress={handleSaveProfileAndOrder}
+                  disabled={!tempProfile.name || !tempProfile.address}
+                  style={{ borderRadius: 15 }}
+                >
+                  Save & Order
+                </Button>
+              </Dialog.Actions>
+            </Dialog>
+          </Portal>
 
           <Animated.View
             entering={FadeInDown.delay(80).duration(360)}
@@ -361,11 +504,21 @@ export function HomeDashboard() {
                   order.
                 </Text>
               </View>
-              <View style={styles.codePill}>
+              {/* <View style={styles.codePill}>
                 <Text variant="labelLarge" style={styles.codeLabel}>
                   {profile.referralCode}
                 </Text>
-              </View>
+              </View> */}
+              <TouchableRipple
+                onPress={() => setActiveModal("refer")}
+                borderless
+              >
+                <IconButton
+                  icon="share-variant-outline"
+                  size={22}
+                  iconColor={palette.textMuted}
+                />
+              </TouchableRipple>
             </Surface>
           </Animated.View>
 
@@ -381,6 +534,8 @@ export function HomeDashboard() {
               ))}
             </View>
           </Animated.View>
+
+          <ShopLocationCard />
         </ScrollView>
         <AppBottomNav
           items={[
@@ -479,6 +634,12 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: palette.background,
+  },
+  iconButton: {
+    paddingTop: 5,
+    paddingBottom: 5,
+    paddingLeft: 5,
+    paddingRight: 5,
   },
   content: {
     paddingHorizontal: spacing.lg,
@@ -632,10 +793,10 @@ const styles = StyleSheet.create({
     lineHeight: 21,
   },
   codePill: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "#EEF0FF",
     borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
   },
   codeLabel: {
     color: palette.primary,

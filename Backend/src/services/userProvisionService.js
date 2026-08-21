@@ -14,8 +14,10 @@ function buildDefaultProfile(phone) {
   };
 }
 
-async function ensureUser(phone, defaults = {}) {
-  let user = await User.findOne({ phone });
+async function ensureUser(email, phone, defaults = {}) {
+  let user = await User.findOne({
+    $or: [{ email }, { phone }],
+  });
 
   if (!user) {
     const profile = {
@@ -47,6 +49,35 @@ async function ensureUser(phone, defaults = {}) {
   return user;
 }
 
+async function userUpdate(email, name, address) {
+  try {
+    const updatedUser = await User.findOneAndUpdate(
+      { email },
+      { $set: { name, address } },
+      {
+        runValidators: true, // Ensure schema validation runs on update
+      },
+    );
+
+    if (!updatedUser) {
+      return {
+        success: false,
+        message: "User not found",
+      };
+    }
+
+    return {
+      success: true,
+      message: "User updated successfully",
+      user: updatedUser,
+    };
+  } catch (error) {
+    console.error("Error updating user:", error);
+    throw error;
+  }
+}
+
 module.exports = {
   ensureUser,
+  userUpdate,
 };

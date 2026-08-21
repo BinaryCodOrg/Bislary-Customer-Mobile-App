@@ -136,4 +136,10 @@ export const apiClient = {
   post(url, data) {
     return request("POST", url, data);
   },
+  patch(url, data) {
+    return request("PATCH", url, data);
+  },
+  Put(url, data) {
+    return request("PUT", url, data);
+  },
 };
