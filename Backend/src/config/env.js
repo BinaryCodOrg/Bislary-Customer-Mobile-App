@@ -24,6 +24,9 @@ const env = {
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASS,
     from: process.env.EMAIL_FROM || '"Bislary" <noreply@yourapp.com>',
+    brevoUser: process.env.SMTP_Brevo_User,
+    brevoPass: process.env.SMTP_Brevo_Pass,
+    brevoHost: process.env.SMTP_Brevo_HOST || "smtp.gmail.com",
   },
   autoSeed: process.env.AUTO_SEED !== "false",
 };

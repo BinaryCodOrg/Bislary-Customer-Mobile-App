@@ -7,14 +7,14 @@ const smtpPort = Number(env.smtp.port) || 587;
 
 // Initialize SMTP transporter
 const transporter = nodemailer.createTransport({
-  host: env.smtp.host,
+  host: env.smtp.brevoHost,
   port: smtpPort,
   // Use true ONLY for port 465 (implicit TLS).
   // Ports 587 and 25 use STARTTLS, so secure MUST be false.
   secure: smtpPort === 465,
   auth: {
-    user: env.smtp.user,
-    pass: env.smtp.pass,
+    user: env.smtp.brevoUser,
+    pass: env.smtp.brevoPass,
   },
 });
 

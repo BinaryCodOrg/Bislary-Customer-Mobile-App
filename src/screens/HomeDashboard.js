@@ -23,6 +23,7 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
 import ShopLocationCard from "@/components/ShopLocationCard";
+import { ScanQR } from "@/modals/ScanQR";
 import { AppBottomNav } from "../components/AppBottomNav";
 import { PointsBalanceCard } from "../components/PointsBalanceCard";
 import { QuickActionCard } from "../components/QuickActionCard";
@@ -102,18 +103,7 @@ export function HomeDashboard() {
   };
 
   const handleScanBonus = async () => {
-    try {
-      setActionLoading(true);
-      const response = await userApi.scanQr();
-      await refreshActivityData();
-      setToastMessage(response.message || "QR scan bonus applied.");
-    } catch (error) {
-      setToastMessage(
-        error.response?.data?.message || "Unable to apply scan bonus.",
-      );
-    } finally {
-      setActionLoading(false);
-    }
+    setActiveModal("scan");
   };
 
   const refreshActivityData = async () => {
@@ -447,7 +437,7 @@ export function HomeDashboard() {
               icon="qrcode-scan"
               label="Scan QR"
               accent="#EEF1FF"
-              onPress={handleScanBonus}
+              onPress={() => setActiveModal("scanQR")}
             />
             <QuickActionCard
               icon="gift-outline"
@@ -504,11 +494,6 @@ export function HomeDashboard() {
                   order.
                 </Text>
               </View>
-              {/* <View style={styles.codePill}>
-                <Text variant="labelLarge" style={styles.codeLabel}>
-                  {profile.referralCode}
-                </Text>
-              </View> */}
               <TouchableRipple
                 onPress={() => setActiveModal("refer")}
                 borderless
@@ -569,6 +554,15 @@ export function HomeDashboard() {
             setActiveModal("profile");
           }}
         />
+        <ScanQR
+          visible={activeModal === "scanQR"}
+          onClose={() => setActiveModal("")}
+          referralCode={profile.referralCode}
+          onRegisterReferral={(scannedCode) => {
+            console.log("Registering referral:", scannedCode);
+            // Trigger API call to register the referral on your backend
+          }}
+        />
 
         <RewardsModal
           visible={activeModal === "rewards"}
@@ -576,6 +570,7 @@ export function HomeDashboard() {
           onClose={() => setActiveModal("none")}
           onRedeem={openRedeem}
         />
+
         <NewBottleOrderModal
           visible={activeModal === "newBottleOrder"}
           quantity={quantity}

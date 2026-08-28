@@ -12,7 +12,6 @@ app.use(express.json());
 app.use(morgan("dev"));
 
 app.get("/api/health", (req, res) => {
-  console.log("Health Chala ba ");
   res.json({
     success: true,
     message: "Backend is healthy",

@@ -36,6 +36,7 @@ export function LoginScreen({ navigation }) {
     setSubmitting(true);
     setRequestError("");
     try {
+      
       await authApi.requestOtp(email, phone);
       setAuth((current) => ({
         ...current,

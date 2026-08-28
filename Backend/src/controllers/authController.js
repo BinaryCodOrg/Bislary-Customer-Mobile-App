@@ -59,7 +59,7 @@ const verifyOtpHandler = asyncHandler(async (req, res) => {
 
   user.refreshTokens = [...user.refreshTokens, refreshToken].slice(-5);
   await user.save();
-  
+
   console.log(user, "userDetails");
   console.log(formatProfile(user), "Formated user Details");
 
