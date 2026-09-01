@@ -1,16 +1,8 @@
-const Brevo = require("@getbrevo/brevo");
 const { env } = require("../config/env");
 const { ApiError } = require("./ApiError");
 
-// Initialize Brevo Transactional Emails API client
-const apiInstance = new Brevo.TransactionalEmailsApi();
-apiInstance.setApiKey(
-  Brevo.TransactionalEmailsApiApiKeys.apiKey,
-  env.smtp.brevoPass, // Or env.brevoApiKey depending on your env config
-);
-
 /**
- * Sends an email using Brevo's HTTPS API.
+ * Sends an email using Brevo's direct HTTP REST API via fetch.
  * @param {Object} options
  * @param {string} options.to - Recipient email address
  * @param {string} options.subject - Subject line
@@ -19,28 +11,38 @@ apiInstance.setApiKey(
  */
 async function sendEmail({ to, subject, text, html }) {
   try {
-    const sendSmtpEmail = new Brevo.SendSmtpEmail();
-
-    sendSmtpEmail.sender = {
-      email: env.smtp.from,
-      name: env.smtp.fromName || "App",
+    const payload = {
+      sender: {
+        email: env.smtp.from,
+        name: env.smtp.fromName || "App",
+      },
+      to: [{ email: to }],
+      subject: subject,
+      htmlContent: html || `<p>${text}</p>`,
+      ...(text && { textContent: text }),
     };
-    sendSmtpEmail.to = [{ email: to }];
-    sendSmtpEmail.subject = subject;
-    sendSmtpEmail.htmlContent = html || `<p>${text}</p>`;
 
-    if (text) {
-      sendSmtpEmail.textContent = text;
+    const response = await fetch("https://api.brevo.com/v3/smtp/email", {
+      method: "POST",
+      headers: {
+        accept: "application/json",
+        "content-type": "application/json",
+        "api-key": env.smtp.brevoPass, // Ensure this holds your v3 Brevo API Key
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      console.error("Brevo API Response Error:", data);
+      throw new Error(data.message || "Failed to send email via Brevo API");
     }
 
-    const data = await apiInstance.sendTransacEmail(sendSmtpEmail);
     console.log("Email sent successfully. MessageId:", data.messageId);
     return data;
   } catch (error) {
-    console.error(
-      "Error sending email via Brevo API:",
-      error.response?.body || error.message,
-    );
+    console.error("Error sending email via Brevo HTTP API:", error.message);
     throw new ApiError(
       500,
       "Failed to send verification email. Please try again later.",
