@@ -1,25 +1,16 @@
-const nodemailer = require("nodemailer");
+const Brevo = require("@getbrevo/brevo");
 const { env } = require("../config/env");
 const { ApiError } = require("./ApiError");
 
-// Convert port to a number to ensure type matching
-const smtpPort = Number(env.smtp.port) || 587;
-
-// Initialize SMTP transporter
-const transporter = nodemailer.createTransport({
-  host: env.smtp.brevoHost,
-  port: smtpPort,
-  // Use true ONLY for port 465 (implicit TLS).
-  // Ports 587 and 25 use STARTTLS, so secure MUST be false.
-  secure: smtpPort === 465,
-  auth: {
-    user: env.smtp.brevoUser,
-    pass: env.smtp.brevoPass,
-  },
-});
+// Initialize Brevo Transactional Emails API client
+const apiInstance = new Brevo.TransactionalEmailsApi();
+apiInstance.setApiKey(
+  Brevo.TransactionalEmailsApiApiKeys.apiKey,
+  env.smtp.brevoPass, // Or env.brevoApiKey depending on your env config
+);
 
 /**
- * Sends an email using Nodemailer.
+ * Sends an email using Brevo's HTTPS API.
  * @param {Object} options
  * @param {string} options.to - Recipient email address
  * @param {string} options.subject - Subject line
@@ -28,19 +19,28 @@ const transporter = nodemailer.createTransport({
  */
 async function sendEmail({ to, subject, text, html }) {
   try {
-    const mailOptions = {
-      from: env.smtp.from,
-      to,
-      subject,
-      text,
-      html: html || `<p>${text}</p>`,
-    };
+    const sendSmtpEmail = new Brevo.SendSmtpEmail();
 
-    const info = await transporter.sendMail(mailOptions);
-    console.log("Email sent:", info.messageId);
-    return info;
+    sendSmtpEmail.sender = {
+      email: env.smtp.from,
+      name: env.smtp.fromName || "App",
+    };
+    sendSmtpEmail.to = [{ email: to }];
+    sendSmtpEmail.subject = subject;
+    sendSmtpEmail.htmlContent = html || `<p>${text}</p>`;
+
+    if (text) {
+      sendSmtpEmail.textContent = text;
+    }
+
+    const data = await apiInstance.sendTransacEmail(sendSmtpEmail);
+    console.log("Email sent successfully. MessageId:", data.messageId);
+    return data;
   } catch (error) {
-    console.error("Error sending email:", error);
+    console.error(
+      "Error sending email via Brevo API:",
+      error.response?.body || error.message,
+    );
     throw new ApiError(
       500,
       "Failed to send verification email. Please try again later.",
