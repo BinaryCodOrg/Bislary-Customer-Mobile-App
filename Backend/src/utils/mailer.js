@@ -27,7 +27,7 @@ async function sendEmail({ to, subject, text, html }) {
       headers: {
         accept: "application/json",
         "content-type": "application/json",
-        "api-key": env.smtp.brevoPass, // Ensure this holds your v3 Brevo API Key
+        "api-key": env.smtp.brevoApi, // Ensure this holds your v3 Brevo API Key
       },
       body: JSON.stringify(payload),
     });

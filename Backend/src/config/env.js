@@ -27,6 +27,7 @@ const env = {
     brevoUser: process.env.SMTP_Brevo_User,
     brevoPass: process.env.SMTP_Brevo_Pass,
     brevoHost: process.env.SMTP_Brevo_HOST || "smtp.gmail.com",
+    brevoApi: process.env.SMTP_Brevo_ApiKey || "smtp.gmail.com",
   },
   autoSeed: process.env.AUTO_SEED !== "false",
 };
