@@ -1,19 +1,16 @@
-const { env } = require("../config/env");
-const { ApiError } = require("./ApiError");
-
-/**
- * Sends an email using Brevo's direct HTTP REST API via fetch.
- * @param {Object} options
- * @param {string} options.to - Recipient email address
- * @param {string} options.subject - Subject line
- * @param {string} [options.text] - Plain text body
- * @param {string} [options.html] - HTML formatted body
- */
 async function sendEmail({ to, subject, text, html }) {
   try {
+    const senderEmail = env.smtp.from;
+
+    if (!senderEmail) {
+      throw new Error(
+        "Sender email (env.smtp.from) is undefined or missing in environment variables.",
+      );
+    }
+
     const payload = {
       sender: {
-        email: env.smtp.from,
+        email: senderEmail,
         name: env.smtp.fromName || "App",
       },
       to: [{ email: to }],
@@ -27,7 +24,7 @@ async function sendEmail({ to, subject, text, html }) {
       headers: {
         accept: "application/json",
         "content-type": "application/json",
-        "api-key": env.smtp.brevoApi, // Ensure this holds your v3 Brevo API Key
+        "api-key": env.smtp.brevoApi,
       },
       body: JSON.stringify(payload),
     });
@@ -49,7 +46,3 @@ async function sendEmail({ to, subject, text, html }) {
     );
   }
 }
-
-module.exports = {
-  sendEmail,
-};
