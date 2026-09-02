@@ -12,18 +12,18 @@ const { ApiError } = require("./ApiError");
 
 async function sendEmail({ to, subject, text, html }) {
   try {
-    const senderEmail = env.smtp.from;
+    const senderEmail = env.smtp.brevoUser;
 
     if (!senderEmail) {
       throw new Error(
-        "Sender email (env.smtp.from) is undefined or missing in environment variables.",
+        "Sender email (env.smtp.brevoUser) is undefined or missing in environment variables.",
       );
     }
 
     const payload = {
       sender: {
         email: senderEmail,
-        name: env.smtp.fromName || "App",
+        name: env.smtp.brevoName || "App",
       },
       to: [{ email: to }],
       subject: subject,
