@@ -1,3 +1,15 @@
+const { env } = require("../config/env");
+const { ApiError } = require("./ApiError");
+
+/**
+ * Sends an email using Brevo's direct HTTP REST API via fetch.
+ * @param {Object} options
+ * @param {string} options.to - Recipient email address
+ * @param {string} options.subject - Subject line
+ * @param {string} [options.text] - Plain text body
+ * @param {string} [options.html] - HTML formatted body
+ */
+
 async function sendEmail({ to, subject, text, html }) {
   try {
     const senderEmail = env.smtp.from;
@@ -46,3 +58,7 @@ async function sendEmail({ to, subject, text, html }) {
     );
   }
 }
+
+module.exports = {
+  sendEmail,
+};
