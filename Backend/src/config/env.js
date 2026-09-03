@@ -25,6 +25,7 @@ const env = {
     pass: process.env.SMTP_PASS,
     from: process.env.EMAIL_FROM || '"Bislary" <noreply@yourapp.com>',
     brevoUser: process.env.SMTP_Brevo_User,
+    brevoName: process.env.SMTP_Brevo_Name || "Bislary",
     brevoPass: process.env.SMTP_Brevo_Pass,
     brevoHost: process.env.SMTP_Brevo_HOST || "smtp.gmail.com",
     brevoApi: process.env.SMTP_Brevo_ApiKey || "smtp.gmail.com",
