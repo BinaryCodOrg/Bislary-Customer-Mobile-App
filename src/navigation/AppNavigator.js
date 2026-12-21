@@ -10,6 +10,10 @@ import { OtpVerificationScreen } from "../screens/OtpVerificationScreen";
 import { SplashScreen } from "../screens/SplashScreen";
 import { rewardsApi } from "../services/rewardsApi";
 import { transactionApi } from "../services/transactionApi";
+import {
+  loadDeliveryProfileCache,
+  mergeDeliveryProfile,
+} from "../services/deliveryProfileStorage";
 import { userApi } from "../services/userApi";
 import {
   authAtom,
@@ -64,7 +68,8 @@ export function AppNavigator() {
 
           if (!isMounted) return;
 
-          setProfile(profile);
+          const cachedDeliveryProfile = await loadDeliveryProfileCache();
+          setProfile(mergeDeliveryProfile(profile, cachedDeliveryProfile));
           setLoyalty(loyalty);
           setRewards(rewards);
           setTransactions(transactions);

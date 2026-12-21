@@ -31,6 +31,7 @@ export function useAppTheme() {
       : themeMode;
 
   return useMemo(() => {
+    const resolvedMode = themeMode;
     const colors = colorScheme === 'dark' ? darkPalette : palette;
     const baseTheme = colorScheme === 'dark' ? MD3DarkTheme : MD3LightTheme;
     const navigationTheme =
@@ -56,6 +57,7 @@ export function useAppTheme() {
 
     const appTheme = {
       colorScheme,
+      themeMode: resolvedMode,
       colors,
       paperTheme,
       navigationTheme: {
@@ -73,5 +75,5 @@ export function useAppTheme() {
     };
 
     return appTheme;
-  }, [colorScheme]);
+  }, [colorScheme, themeMode, systemScheme]);
 }

@@ -16,6 +16,11 @@ import { getApiErrorMessage } from "../services/apiClient";
 import { authApi } from "../services/authApi";
 import { rewardsApi } from "../services/rewardsApi";
 import { transactionApi } from "../services/transactionApi";
+import {
+  loadDeliveryProfileCache,
+  mergeDeliveryProfile,
+  saveDeliveryProfileCache,
+} from "../services/deliveryProfileStorage";
 import { userApi } from "../services/userApi";
 import {
   authAtom,
@@ -43,7 +48,7 @@ export function OtpVerificationScreen({ navigation, route }) {
     formState: { errors },
   } = useForm({
     defaultValues: {
-      otp: "1234",
+      otp: "",
     },
   });
 
@@ -67,13 +72,19 @@ export function OtpVerificationScreen({ navigation, route }) {
         }),
       );
 
-      const [loyalty, rewards, transactions, notifications] = await Promise.all(
-        [
+      const [freshProfile, loyalty, rewards, transactions, notifications] =
+        await Promise.all([
+          userApi.getProfile(),
           userApi.getLoyaltySummary(),
           rewardsApi.getRewards(),
           transactionApi.getTransactions(),
           userApi.getNotifications(),
-        ],
+        ]);
+
+      const cachedDeliveryProfile = await loadDeliveryProfileCache();
+      const mergedProfile = mergeDeliveryProfile(
+        freshProfile,
+        cachedDeliveryProfile,
       );
 
       setAuth({
@@ -85,7 +96,8 @@ export function OtpVerificationScreen({ navigation, route }) {
         pendingEmail: route.params.email,
       });
 
-      setProfile(verification.profile);
+      setProfile(mergedProfile);
+      await saveDeliveryProfileCache(mergedProfile);
       setLoyalty(loyalty);
       setRewards(rewards);
       setTransactions(transactions);

@@ -1,7 +1,10 @@
 import 'react-native-gesture-handler';
 import 'react-native-reanimated';
 
+import * as SystemUI from 'expo-system-ui';
 import { StatusBar } from 'expo-status-bar';
+import { useEffect } from 'react';
+import { View } from 'react-native';
 import { Provider as JotaiProvider } from 'jotai';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { PaperProvider } from 'react-native-paper';
@@ -23,12 +26,18 @@ export default function App() {
 }
 
 function AppShell() {
-  const { paperTheme, colorScheme } = useAppTheme();
+  const { paperTheme, colorScheme, colors } = useAppTheme();
+
+  useEffect(() => {
+    SystemUI.setBackgroundColorAsync(colors.background);
+  }, [colors.background]);
 
   return (
     <PaperProvider theme={paperTheme}>
-      <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
-      <AppNavigator />
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
+        <StatusBar style={colorScheme === 'dark' ? 'light' : 'dark'} />
+        <AppNavigator />
+      </View>
     </PaperProvider>
   );
 }

@@ -49,13 +49,44 @@ async function ensureUser(email, phone, defaults = {}) {
   return user;
 }
 
-async function userUpdate(email, name, address) {
+async function userUpdate(
+  userId,
+  name,
+  address,
+  deliverySociety,
+  addressLine,
+  latitude,
+  longitude,
+) {
   try {
-    const updatedUser = await User.findOneAndUpdate(
-      { email },
-      { $set: { name, address } },
+    const pinUpdate =
+      latitude != null && longitude != null
+        ? {
+            deliveryPin: {
+              latitude,
+              longitude,
+              setAt: new Date(),
+            },
+          }
+        : { deliveryPin: null };
+
+    const updatedUser = await User.findByIdAndUpdate(
+      userId,
       {
-        runValidators: true, // Ensure schema validation runs on update
+        $set: {
+          name,
+          address,
+          deliverySociety,
+          addressLine,
+          latitude: latitude ?? null,
+          longitude: longitude ?? null,
+          ...pinUpdate,
+          isDeliveryProfileComplete: true,
+        },
+      },
+      {
+        new: true,
+        runValidators: false,
       },
     );
 

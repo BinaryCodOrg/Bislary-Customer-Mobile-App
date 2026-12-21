@@ -1,40 +1,63 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
-import * as Linking from 'expo-linking';
-import { useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Alert, Linking as RNLinking, StyleSheet, View } from 'react-native';
 import { ActivityIndicator, Button, SegmentedButtons, Text } from 'react-native-paper';
 import QRCode from 'react-native-qrcode-svg';
 
 import { AppBottomSheet } from '../components/AppBottomSheet';
 import { palette, spacing } from '../constants/tokens';
 
-// Replace with your Play Store URL scheme or Universal Link
-const PLAY_STORE_URL = 'https://play.google.com/store/apps/details?id=com.yourapp.package';
+const PLAY_STORE_URL =
+  'https://play.google.com/store/apps/details?id=com.hydralink.app';
+
+const SCANNER_HEIGHT = 280;
 
 export function ScanQR({ visible, onClose, referralCode, onRegisterReferral }) {
-  const [mode, setMode] = useState('share'); // 'share' | 'scan'
+  const [mode, setMode] = useState('share');
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
+  const [cameraReady, setCameraReady] = useState(false);
 
-  // Deep Link URL embedded inside the QR Code
-  const deepLinkUrl = Linking.createURL('referral', {
-    queryParams: { code: referralCode },
-  });
-
-  // Target URL for scanning outside the app (Fallback to Play Store)
   const qrPayload = `${PLAY_STORE_URL}&referrer=${referralCode}`;
+
+  useEffect(() => {
+    if (!visible) {
+      setMode('share');
+      setScanned(false);
+      setCameraReady(false);
+    }
+  }, [visible]);
+
+  useEffect(() => {
+    if (!visible || mode !== 'scan') {
+      return;
+    }
+
+    (async () => {
+      const result = await requestPermission();
+      if (!result?.granted) {
+        Alert.alert(
+          'Camera permission',
+          'Allow camera access to scan referral QR codes.',
+          [
+            { text: 'Not now', style: 'cancel' },
+            { text: 'Settings', onPress: () => RNLinking.openSettings() },
+          ],
+        );
+      }
+    })();
+  }, [visible, mode, requestPermission]);
 
   const handleBarCodeScanned = ({ data }) => {
     setScanned(true);
 
-    // Extract referral code from URL/DeepLink
     let extractedCode = null;
 
     if (data.includes('referrer=')) {
-      extractedCode = data.split('referrer=')[1];
+      extractedCode = data.split('referrer=')[1]?.split(/[&?#]/)[0];
     } else if (data.includes('code=')) {
-      extractedCode = data.split('code=')[1];
+      extractedCode = data.split('code=')[1]?.split(/[&?#]/)[0];
     } else {
       extractedCode = data;
     }
@@ -44,16 +67,17 @@ export function ScanQR({ visible, onClose, referralCode, onRegisterReferral }) {
     }
   };
 
+  const showScanner = visible && mode === 'scan';
+
   return (
     <AppBottomSheet title="Referral & Scan" visible={visible} onClose={onClose}>
-      <ScrollView contentContainerStyle={styles.container}>
-
-        {/* Mode Selector */}
+      <View style={styles.root}>
         <SegmentedButtons
           value={mode}
           onValueChange={(val) => {
             setMode(val);
             setScanned(false);
+            setCameraReady(false);
           }}
           buttons={[
             { value: 'share', label: 'My QR Code', icon: 'qrcode' },
@@ -63,7 +87,6 @@ export function ScanQR({ visible, onClose, referralCode, onRegisterReferral }) {
         />
 
         {mode === 'share' ? (
-          /* SHARE MODE: Show User's Referral QR */
           <View style={styles.qrContainer}>
             <View style={styles.qrWrapper}>
               <QRCode
@@ -79,46 +102,65 @@ export function ScanQR({ visible, onClose, referralCode, onRegisterReferral }) {
             </Text>
 
             <Text variant="bodySmall" style={styles.subtitle}>
-              Let friends scan this QR to download the app from the Play Store and register under your referral.
+              Friends can scan this QR to install HydraLink with your referral code.
             </Text>
           </View>
         ) : (
-          /* SCAN MODE: Scanner to Register Referral */
-          <View style={styles.scannerContainer}>
+          <View style={styles.scannerSection}>
             {!permission ? (
-              <ActivityIndicator style={{ marginVertical: 20 }} />
+              <View style={styles.scannerPlaceholder}>
+                <ActivityIndicator color={palette.primary} />
+              </View>
             ) : !permission.granted ? (
-              <View style={styles.permContainer}>
+              <View style={styles.scannerPlaceholder}>
                 <Text variant="bodyMedium" style={styles.permText}>
                   Camera access is required to scan referral codes.
                 </Text>
                 <Button mode="contained-tonal" onPress={requestPermission}>
-                  Grant Permission
+                  Grant permission
                 </Button>
               </View>
             ) : (
-              <View style={styles.cameraWrapper}>
-                <CameraView
-                  style={StyleSheet.absoluteFillObject}
-                  facing="back"
-                  onBarcodeScanned={scanned ? undefined : handleBarCodeScanned}
-                  barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-                />
-
-                {scanned && (
+              <View style={styles.cameraFrame}>
+                {showScanner ? (
+                  <CameraView
+                    key="referral-scanner"
+                    style={styles.camera}
+                    facing="back"
+                    active={showScanner}
+                    onCameraReady={() => setCameraReady(true)}
+                    onBarcodeScanned={scanned ? undefined : handleBarCodeScanned}
+                    barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                  />
+                ) : null}
+                {!cameraReady && showScanner && !scanned ? (
+                  <View style={styles.cameraLoading}>
+                    <ActivityIndicator color="#FFF" size="large" />
+                    <Text variant="bodySmall" style={styles.cameraLoadingText}>
+                      Starting camera…
+                    </Text>
+                  </View>
+                ) : null}
+                {scanned ? (
                   <View style={styles.scannedOverlay}>
-                    <MaterialCommunityIcons name="check-circle" size={48} color={palette.primary} />
-                    <Text variant="titleMedium" style={{ marginTop: 8 }}>Referral Captured!</Text>
+                    <MaterialCommunityIcons
+                      name="check-circle"
+                      size={48}
+                      color={palette.primary}
+                    />
+                    <Text variant="titleMedium" style={{ marginTop: 8 }}>
+                      Referral captured!
+                    </Text>
                     <Button
                       mode="contained"
                       compact
                       style={{ marginTop: 12 }}
                       onPress={() => setScanned(false)}
                     >
-                      Scan Again
+                      Scan again
                     </Button>
                   </View>
-                )}
+                ) : null}
               </View>
             )}
           </View>
@@ -127,15 +169,15 @@ export function ScanQR({ visible, onClose, referralCode, onRegisterReferral }) {
         <Button mode="outlined" onPress={onClose} style={styles.closeBtn}>
           Close
         </Button>
-      </ScrollView>
+      </View>
     </AppBottomSheet>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    alignItems: 'center',
-    paddingBottom: spacing.md,
+  root: {
+    width: '100%',
+    paddingBottom: spacing.xs,
   },
   segmentedBtn: {
     marginBottom: spacing.md,
@@ -169,27 +211,44 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     paddingHorizontal: spacing.md,
   },
-  scannerContainer: {
+  scannerSection: {
     width: '100%',
-    height: 260,
+    marginBottom: spacing.md,
+  },
+  scannerPlaceholder: {
+    height: SCANNER_HEIGHT,
+    borderRadius: 16,
+    backgroundColor: '#111',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.md,
+    gap: spacing.sm,
+  },
+  cameraFrame: {
+    width: '100%',
+    height: SCANNER_HEIGHT,
     borderRadius: 16,
     overflow: 'hidden',
     backgroundColor: '#000',
-    justifyContent: 'center',
-    marginBottom: spacing.md,
-  },
-  cameraWrapper: {
-    flex: 1,
     position: 'relative',
   },
-  permContainer: {
-    padding: spacing.md,
+  camera: {
+    width: '100%',
+    height: SCANNER_HEIGHT,
+  },
+  cameraLoading: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(0,0,0,0.55)',
     alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+  },
+  cameraLoadingText: {
+    color: '#FFF',
   },
   permText: {
     color: '#FFF',
     textAlign: 'center',
-    marginBottom: spacing.sm,
   },
   scannedOverlay: {
     ...StyleSheet.absoluteFillObject,

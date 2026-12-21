@@ -100,9 +100,12 @@ export function LoginScreen({ navigation }) {
               <TextInput
                 mode="outlined"
                 label="Email"
-                value={value.toLowerCase()}
-                onChangeText={onChange}
+                value={value}
+                onChangeText={(text) => onChange(text.toLowerCase())}
                 keyboardType="email-address"
+                autoCapitalize="none"
+                autoCorrect={false}
+                autoComplete="email"
                 left={<TextInput.Icon icon="email-outline" />}
                 style={styles.input}
               />

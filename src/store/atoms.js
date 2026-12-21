@@ -1,4 +1,8 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { atom } from 'jotai';
+import { atomWithStorage, createJSONStorage } from 'jotai/utils';
+
+const themeStorage = createJSONStorage(() => AsyncStorage);
 
 export const authAtom = atom({
   isHydrated: false,
@@ -8,7 +12,11 @@ export const authAtom = atom({
   pendingPhone: '',
 });
 
-export const themeModeAtom = atom('system');
+export const themeModeAtom = atomWithStorage(
+  'hydralink-theme-mode',
+  'system',
+  themeStorage,
+);
 
 export const profileAtom = atom(null);
 

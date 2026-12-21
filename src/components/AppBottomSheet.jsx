@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
@@ -11,10 +11,13 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Text } from 'react-native-paper';
 
-import { palette, radii, shadows, spacing } from '../constants/tokens';
+import { radii, shadows, spacing } from '../constants/tokens';
+import { useAppTheme } from '../theme';
 
 export function AppBottomSheet({ children, title, visible, onClose }) {
   const insets = useSafeAreaInsets();
+  const { colors, colorScheme } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors, colorScheme), [colors, colorScheme]);
   const progress = useSharedValue(visible ? 1 : 0);
 
   useEffect(() => {
@@ -53,33 +56,36 @@ export function AppBottomSheet({ children, title, visible, onClose }) {
   );
 }
 
-const styles = StyleSheet.create({
-  fill: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(16, 19, 38, 0.32)',
-  },
-  backdrop: {
-    flex: 1,
-  },
-  sheet: {
-    backgroundColor: palette.surface,
-    borderTopLeftRadius: radii.xl,
-    borderTopRightRadius: radii.xl,
-    paddingHorizontal: spacing.lg,
-    paddingTop: spacing.md,
-    gap: spacing.md,
-    ...shadows.card,
-  },
-  handle: {
-    alignSelf: 'center',
-    width: 56,
-    height: 5,
-    borderRadius: radii.pill,
-    backgroundColor: '#D9DDF0',
-  },
-  title: {
-    color: palette.text,
-    fontWeight: '700',
-  },
-});
+function createStyles(colors, colorScheme) {
+  return StyleSheet.create({
+    fill: {
+      flex: 1,
+      justifyContent: 'flex-end',
+      backgroundColor:
+        colorScheme === 'dark' ? 'rgba(0, 0, 0, 0.55)' : 'rgba(16, 19, 38, 0.32)',
+    },
+    backdrop: {
+      flex: 1,
+    },
+    sheet: {
+      backgroundColor: colors.surface,
+      borderTopLeftRadius: radii.xl,
+      borderTopRightRadius: radii.xl,
+      paddingHorizontal: spacing.lg,
+      paddingTop: spacing.md,
+      gap: spacing.md,
+      ...shadows.card,
+    },
+    handle: {
+      alignSelf: 'center',
+      width: 56,
+      height: 5,
+      borderRadius: radii.pill,
+      backgroundColor: colors.border,
+    },
+    title: {
+      color: colors.text,
+      fontWeight: '700',
+    },
+  });
+}

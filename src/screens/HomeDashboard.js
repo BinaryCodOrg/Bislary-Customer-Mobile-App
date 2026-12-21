@@ -1,6 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useAtom } from "jotai";
-import { useMemo, useState } from "react";
+import { useFocusEffect } from "@react-navigation/native";
+import { useCallback, useMemo, useState } from "react";
 import {
   Image,
   ScrollView,
@@ -22,15 +23,25 @@ import {
 import Animated, { FadeInDown } from "react-native-reanimated";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import ShopLocationCard from "@/components/ShopLocationCard";
-import { ScanQR } from "@/modals/ScanQR";
+import { ScanQR } from "../modals/ScanQR";
+import { DeliveryAddressForm } from "../components/DeliveryAddressForm";
 import { AppBottomNav } from "../components/AppBottomNav";
+import {
+  buildFormattedAddress,
+  getDeliveryCoordinates,
+  isDeliveryProfileComplete,
+  parseDeliveryFromAddress,
+  validateDeliveryAddress,
+} from "../utils/deliveryAddress";
 import { PointsBalanceCard } from "../components/PointsBalanceCard";
 import { QuickActionCard } from "../components/QuickActionCard";
 import { RewardCard } from "../components/RewardCard";
 import { SectionTitle } from "../components/SectionTitle";
 import { TransactionListItem } from "../components/TransactionListItem";
-import { palette, radii, shadows, spacing } from "../constants/tokens";
+import { radii, shadows, spacing } from "../constants/tokens";
+import { useAppTheme } from "../theme";
+import { formatApiErrorMessage } from "../utils/apiErrors";
+import { extractProfileFromUpdateResponse } from "../utils/profileResponse";
 import { NewBottleOrderModal } from "../modals/NewBottleOrderModal";
 import { NotificationsModal } from "../modals/NotificationsModal";
 import { ProfileModal } from "../modals/ProfileModal";
@@ -41,8 +52,15 @@ import { TransactionHistoryModal } from "../modals/TransactionHistoryModal";
 import { orderApi } from "../services/orderApi";
 import { rewardsApi } from "../services/rewardsApi";
 import { transactionApi } from "../services/transactionApi";
+import {
+  composeProfileAfterDeliverySave,
+  loadDeliveryProfileCache,
+  mergeDeliveryProfile,
+  saveDeliveryProfileCache,
+} from "../services/deliveryProfileStorage";
 import { userApi } from "../services/userApi";
 import {
+  authAtom,
   loyaltyAtom,
   notificationsAtom,
   profileAtom,
@@ -51,6 +69,9 @@ import {
 } from "../store/atoms";
 
 export function HomeDashboard() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const [auth] = useAtom(authAtom);
   const [profile, setProfile] = useAtom(profileAtom);
   const [loyalty, setLoyalty] = useAtom(loyaltyAtom);
   const [rewards, setRewards] = useAtom(rewardsAtom);
@@ -73,12 +94,67 @@ export function HomeDashboard() {
   const [isProfileModalVisible, setProfileModalVisible] = useState(false);
   const [tempProfile, setTempProfile] = useState({
     name: profile?.name || "",
-    address: profile?.address || "",
+    societyId: profile?.deliverySociety || "",
+    addressLine: profile?.addressLine || "",
+    latitude: profile?.latitude ?? null,
+    longitude: profile?.longitude ?? null,
   });
+  const [profileFormError, setProfileFormError] = useState("");
 
   const unreadCount = useMemo(
     () => notifications.filter((item) => !item.read).length,
     [notifications],
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      let active = true;
+
+      const refreshProfile = async () => {
+        if (!profile?.email) {
+          return;
+        }
+
+        try {
+          const [serverProfile, cachedProfile] = await Promise.all([
+            userApi.getProfile(),
+            loadDeliveryProfileCache(),
+          ]);
+
+          if (!active) {
+            return;
+          }
+
+          setProfile((current) => {
+            const merged = mergeDeliveryProfile(serverProfile, cachedProfile);
+
+            if (!current?.isDeliveryProfileComplete) {
+              return merged;
+            }
+
+            return {
+              ...merged,
+              isDeliveryProfileComplete: true,
+              name: current.name || merged?.name,
+              address: current.address || merged?.address,
+              addressLine: current.addressLine || merged?.addressLine,
+              deliverySociety: current.deliverySociety || merged?.deliverySociety,
+              latitude: current.latitude ?? merged?.latitude,
+              longitude: current.longitude ?? merged?.longitude,
+              deliveryPin: current.deliveryPin || merged?.deliveryPin,
+            };
+          });
+        } catch {
+          // Keep current profile if refresh fails (offline).
+        }
+      };
+
+      refreshProfile();
+
+      return () => {
+        active = false;
+      };
+    }, [profile?.email, setProfile]),
   );
 
   if (!profile) {
@@ -161,25 +237,31 @@ export function HomeDashboard() {
     }
   };
 
-  // Check if critical fields exist
-  const isProfileComplete = (userProfile) => {
-    return Boolean(userProfile?.name && userProfile?.address);
-  };
-
-  // Unified Press Handler
+  // Unified Press Handler — profile + pin dialog only once until saved on server
   const handleRefillPress = () => {
-    if (isProfileComplete(profile)) {
-      executeOrder();
-    } else {
-      setProfileModalVisible(true);
+    if (isDeliveryProfileComplete(profile)) {
+      executeOrder(profile);
+      return;
     }
+
+    const parsedAddress = parseDeliveryFromAddress(profile?.address);
+    const { latitude, longitude } = getDeliveryCoordinates(profile);
+    setTempProfile({
+      name: profile?.name || "",
+      societyId: profile?.deliverySociety || parsedAddress?.deliverySociety || "",
+      addressLine: profile?.addressLine || parsedAddress?.addressLine || "",
+      latitude,
+      longitude,
+    });
+    setProfileFormError("");
+    setProfileModalVisible(true);
   };
 
-  const executeOrder = async () => {
+  const executeOrder = async (profileForOrder = profile) => {
     try {
       const orderPlaced = await orderApi.createBottleOrder({
         quantity,
-        address: profile.address,
+        address: profileForOrder.address,
         orderType: "refill",
       });
 
@@ -213,22 +295,75 @@ export function HomeDashboard() {
   };
 
   const handleSaveProfileAndOrder = async () => {
+    const validationError = validateDeliveryAddress({
+      societyId: tempProfile.societyId,
+      addressLine: tempProfile.addressLine,
+      latitude: tempProfile.latitude,
+      longitude: tempProfile.longitude,
+    });
+
+    if (!tempProfile.name?.trim()) {
+      setProfileFormError("Full name is required.");
+      return;
+    }
+
+    if (validationError) {
+      setProfileFormError(validationError);
+      return;
+    }
+
+    const accountEmail = profile?.email || auth.pendingEmail;
+    const accountPhone = profile?.phone || auth.pendingPhone;
+
+    if (!accountEmail?.trim()) {
+      setProfileFormError(
+        "Your account email is missing. Log out and sign in again, then retry.",
+      );
+      return;
+    }
+
     try {
-      let payload = {
-        ...profile,
-        ...tempProfile,
-      };
-      // console.log("---------------", payload, "------------------");
-      // 1. Update Profile API
-      const updatedProfile = await userApi.updateProfile(payload);
+      const address = buildFormattedAddress({
+        societyId: tempProfile.societyId,
+        addressLine: tempProfile.addressLine,
+        latitude: tempProfile.latitude,
+        longitude: tempProfile.longitude,
+      });
 
-      setProfile(updatedProfile.profile); // Update global state/atom
+      const updatedProfile = await userApi.updateProfile({
+        email: accountEmail.trim(),
+        phone: accountPhone?.trim() || undefined,
+        name: tempProfile.name.trim(),
+        deliverySociety: tempProfile.societyId,
+        addressLine: tempProfile.addressLine.trim(),
+        latitude: tempProfile.latitude ?? null,
+        longitude: tempProfile.longitude ?? null,
+        address,
+      });
 
-      // 2. Close Modal & Execute Order
+      const serverProfile = extractProfileFromUpdateResponse(updatedProfile);
+
+      const savedProfile = composeProfileAfterDeliverySave(profile, serverProfile, {
+        email: accountEmail.trim(),
+        phone: accountPhone?.trim(),
+        name: tempProfile.name.trim(),
+        societyId: tempProfile.societyId,
+        addressLine: tempProfile.addressLine,
+        latitude: tempProfile.latitude,
+        longitude: tempProfile.longitude,
+        formattedAddress: address,
+      });
+
+      await saveDeliveryProfileCache(savedProfile);
+      setProfile(savedProfile);
       setProfileModalVisible(false);
-      await executeOrder();
+      setProfileFormError("");
+      await executeOrder(savedProfile);
     } catch (error) {
       console.error("Failed to update profile & order:", error);
+      setProfileFormError(
+        formatApiErrorMessage(error, "Could not save profile. Please try again."),
+      );
     }
   };
 
@@ -245,18 +380,6 @@ export function HomeDashboard() {
             style={styles.headerRow}
           >
             <View style={styles.headerLeft}>
-              {/* <IconButton
-                mode="contained-tonal"
-                icon="menu"
-                containerColor="#FFFFFF"
-                iconColor={palette.text}
-                onPress={() =>
-                  Alert.alert(
-                    "Menu",
-                    "Drawer navigation can be attached later without changing the dashboard UX.",
-                  )
-                }
-              /> */}
               <View>
                 <Text variant="bodyMedium" style={styles.greetingLabel}>
                   Good Morning,
@@ -271,8 +394,8 @@ export function HomeDashboard() {
               <IconButton
                 mode="contained-tonal"
                 icon="bell-outline"
-                containerColor="#FFFFFF"
-                iconColor={palette.text}
+                containerColor={colors.surface}
+                iconColor={colors.text}
                 onPress={() => setActiveModal("notifications")}
               />
               {unreadCount ? <View style={styles.notificationDot} /> : null}
@@ -290,11 +413,6 @@ export function HomeDashboard() {
             <Surface style={styles.orderCard} elevation={0}>
               <View style={styles.orderHeader}>
                 <View style={styles.bottleArtwork}>
-                  {/* <MaterialCommunityIcons
-                    name="bottle-wine-outline"
-                    size={58}
-                    color={palette.primary}
-                  /> */}
                   <Image
                     source={require("../../assets/Product-images/Bottle (1).png")}
                     style={styles.bottleImage}
@@ -330,7 +448,7 @@ export function HomeDashboard() {
                         <MaterialCommunityIcons
                           name="minus"
                           size={22}
-                          color={palette.primary}
+                          color={colors.primary}
                         />
                       </TouchableOpacity>
                       <Text variant="titleMedium" style={styles.quantityValue}>
@@ -350,7 +468,7 @@ export function HomeDashboard() {
                         <MaterialCommunityIcons
                           name="plus"
                           size={22}
-                          color={palette.primary}
+                          color={colors.primary}
                         />
                       </TouchableOpacity>
                     </View>
@@ -387,33 +505,55 @@ export function HomeDashboard() {
             <Dialog
               visible={isProfileModalVisible}
               onDismiss={() => setProfileModalVisible(false)}
-              style={{ borderRadius: 15, backgroundColor: "#FFFFFF" }}
+              style={{ borderRadius: 15, backgroundColor: colors.surface }}
             >
               <Dialog.Title>Complete Your Profile</Dialog.Title>
-              <Dialog.Content>
-                <Text variant="bodyMedium" style={{ marginBottom: 12 }}>
-                  Please provide your delivery details to proceed with the
-                  refill.
-                </Text>
-                <TextInput
-                  label="Full Name"
-                  value={tempProfile.name}
-                  onChangeText={(text) =>
-                    setTempProfile((prev) => ({ ...prev, name: text }))
-                  }
-                  mode="outlined"
-                  style={{ marginBottom: 10 }}
-                />
-                <TextInput
-                  label="Delivery Address"
-                  value={tempProfile.address}
-                  onChangeText={(text) =>
-                    setTempProfile((prev) => ({ ...prev, address: text }))
-                  }
-                  mode="outlined"
-                  multiline
-                />
-              </Dialog.Content>
+              <Dialog.ScrollArea>
+                <ScrollView
+                  contentContainerStyle={styles.profileDialogScroll}
+                  keyboardShouldPersistTaps="handled"
+                >
+                  <Text variant="bodyMedium" style={styles.profileDialogIntro}>
+                    We deliver to Pak Arab, Shadab, and Vital only. Choose your
+                    area and street details. A map pin is optional but helps
+                    drivers find you faster.
+                  </Text>
+                  <TextInput
+                    label="Full Name"
+                    value={tempProfile.name}
+                    onChangeText={(text) =>
+                      setTempProfile((prev) => ({ ...prev, name: text }))
+                    }
+                    mode="outlined"
+                    style={styles.profileDialogName}
+                  />
+                  <DeliveryAddressForm
+                    societyId={tempProfile.societyId}
+                    addressLine={tempProfile.addressLine}
+                    latitude={tempProfile.latitude}
+                    longitude={tempProfile.longitude}
+                    onSocietyChange={(societyId) =>
+                      setTempProfile((prev) => ({
+                        ...prev,
+                        societyId,
+                        latitude: null,
+                        longitude: null,
+                      }))
+                    }
+                    onAddressLineChange={(addressLine) =>
+                      setTempProfile((prev) => ({ ...prev, addressLine }))
+                    }
+                    onLocationChange={(latitude, longitude) =>
+                      setTempProfile((prev) => ({
+                        ...prev,
+                        latitude,
+                        longitude,
+                      }))
+                    }
+                    error={profileFormError}
+                  />
+                </ScrollView>
+              </Dialog.ScrollArea>
               <Dialog.Actions>
                 <Button onPress={() => setProfileModalVisible(false)}>
                   Cancel
@@ -421,7 +561,12 @@ export function HomeDashboard() {
                 <Button
                   mode="contained"
                   onPress={handleSaveProfileAndOrder}
-                  disabled={!tempProfile.name || !tempProfile.address}
+                  disabled={
+                    !tempProfile.name?.trim() ||
+                    !tempProfile.societyId ||
+                    !tempProfile.addressLine?.trim() ||
+                    tempProfile.addressLine.trim().length < 5
+                  }
                   style={{ borderRadius: 15 }}
                 >
                   Save & Order
@@ -438,7 +583,7 @@ export function HomeDashboard() {
               key="quick-scan"
               icon="qrcode-scan"
               label="Scan QR"
-              accent="#EEF1FF"
+              accent={colors.surfaceMuted}
               onPress={() => setActiveModal("scanQR")}
             />
             <QuickActionCard
@@ -487,7 +632,7 @@ export function HomeDashboard() {
                 <MaterialCommunityIcons
                   name="account-group-outline"
                   size={28}
-                  color={palette.primary}
+                  color={colors.primary}
                 />
               </View>
               <View style={styles.referralText}>
@@ -506,7 +651,7 @@ export function HomeDashboard() {
                 <IconButton
                   icon="share-variant-outline"
                   size={22}
-                  iconColor={palette.textMuted}
+                  iconColor={colors.textMuted}
                 />
               </TouchableRipple>
             </Surface>
@@ -528,7 +673,7 @@ export function HomeDashboard() {
             </View>
           </Animated.View>
 
-          <ShopLocationCard />
+          {/* <ShopLocationCard /> */}
         </ScrollView>
         <AppBottomNav
           key="dashboard-nav"
@@ -639,14 +784,15 @@ export function HomeDashboard() {
   );
 }
 
-const styles = StyleSheet.create({
+function createStyles(colors) {
+  return StyleSheet.create({
   safeArea: {
     flex: 1,
-    backgroundColor: palette.background,
+    backgroundColor: colors.background,
   },
   container: {
     flex: 1,
-    backgroundColor: palette.background,
+    backgroundColor: colors.background,
   },
   iconButton: {
     paddingTop: 5,
@@ -671,10 +817,10 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   greetingLabel: {
-    color: palette.textMuted,
+    color: colors.textMuted,
   },
   greetingName: {
-    color: palette.text,
+    color: colors.text,
     fontWeight: "800",
   },
   notificationDot: {
@@ -684,7 +830,7 @@ const styles = StyleSheet.create({
     width: 10,
     height: 10,
     borderRadius: radii.pill,
-    backgroundColor: palette.primary,
+    backgroundColor: colors.primary,
   },
   quickActionsWrap: {
     flexDirection: "row",
@@ -694,7 +840,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
   },
   orderCard: {
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.surface,
     borderRadius: radii.lg,
     padding: spacing.lg,
     gap: spacing.lg,
@@ -719,19 +865,19 @@ const styles = StyleSheet.create({
   },
   orderBadge: {
     alignSelf: "flex-start",
-    color: palette.primary,
-    backgroundColor: "#EEF1FF",
+    color: colors.primary,
+    backgroundColor: colors.surfaceMuted,
     paddingHorizontal: spacing.sm,
     paddingVertical: 4,
     borderRadius: radii.pill,
     overflow: "hidden",
   },
   orderTitle: {
-    color: palette.text,
+    color: colors.text,
     fontWeight: "800",
   },
   orderMeta: {
-    color: palette.textMuted,
+    color: colors.textMuted,
   },
   quantityRow: {
     flexDirection: "row",
@@ -746,23 +892,23 @@ const styles = StyleSheet.create({
   quantityButton: {
     width: 26,
     height: 26,
-    backgroundColor: "#EEF1FF",
+    backgroundColor: colors.surfaceMuted,
     alignItems: "center",
     justifyContent: "center",
     borderWidth: 1,
-    borderColor: "#EEF1FF",
+    borderColor: colors.surfaceMuted,
   },
   quantityValue: {
     minWidth: 40,
     textAlign: "center",
-    color: palette.text,
+    color: colors.text,
     fontWeight: "700",
-    borderColor: "#EEF1FF",
+    borderColor: colors.surfaceMuted,
     borderWidth: 1,
   },
   refillButton: {
     borderRadius: radii.md,
-    backgroundColor: palette.primary,
+    backgroundColor: colors.primary,
     paddingVertical: spacing.md,
     alignItems: "center",
     justifyContent: "center",
@@ -777,7 +923,7 @@ const styles = StyleSheet.create({
     color: "rgba(255,255,255,0.84)",
   },
   referralCard: {
-    backgroundColor: "#EEF0FF",
+    backgroundColor: colors.surfaceMuted,
     borderRadius: radii.lg,
     padding: spacing.lg,
     flexDirection: "row",
@@ -789,7 +935,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: radii.pill,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: colors.surface,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -798,21 +944,21 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   referralTitle: {
-    color: palette.primary,
+    color: colors.primary,
     fontWeight: "700",
   },
   referralSubtitle: {
-    color: palette.textMuted,
+    color: colors.textMuted,
     lineHeight: 21,
   },
   codePill: {
-    backgroundColor: "#EEF0FF",
+    backgroundColor: colors.surfaceMuted,
     borderRadius: radii.md,
     paddingHorizontal: 0,
     paddingVertical: 0,
   },
   codeLabel: {
-    color: palette.primary,
+    color: colors.primary,
     fontWeight: "800",
   },
   transactionsList: {
@@ -826,4 +972,19 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     // backgroundColor: "#EEF1FF",
   },
+  profileDialogScroll: {
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.md,
+    gap: spacing.sm,
+  },
+  profileDialogIntro: {
+    marginBottom: spacing.xs,
+    color: colors.textMuted,
+    lineHeight: 22,
+  },
+  profileDialogName: {
+    marginBottom: spacing.sm,
+    backgroundColor: colors.surface,
+  },
 });
+}

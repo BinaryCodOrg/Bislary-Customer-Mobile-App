@@ -41,6 +41,24 @@ function formatProfile(user) {
     email: user.email,
     referralCode: user.referralCode,
     address: user.address,
+    deliverySociety: user.deliverySociety,
+    addressLine: user.addressLine,
+    latitude: user.latitude ?? user.deliveryPin?.latitude,
+    longitude: user.longitude ?? user.deliveryPin?.longitude,
+    deliveryPin: user.deliveryPin
+      ? {
+          latitude: user.deliveryPin.latitude,
+          longitude: user.deliveryPin.longitude,
+          setAt: user.deliveryPin.setAt,
+        }
+      : null,
+    isDeliveryProfileComplete: Boolean(
+      user.isDeliveryProfileComplete ||
+        (user.deliverySociety &&
+          user.addressLine &&
+          user.addressLine.trim().length >= 5 &&
+          user.name?.trim()),
+    ),
     avatarInitials: user.avatarInitials,
     tier: user.tier,
     nextTier: user.nextTier,

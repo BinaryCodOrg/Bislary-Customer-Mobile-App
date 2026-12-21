@@ -23,6 +23,35 @@ const userSchema = new mongoose.Schema(
       type: String,
       default: "",
     },
+    deliverySociety: {
+      type: String,
+      enum: ["pak-arab", "shadab", "vital"],
+    },
+    addressLine: {
+      type: String,
+      default: "",
+    },
+    latitude: {
+      type: Number,
+    },
+    longitude: {
+      type: Number,
+    },
+    deliveryPin: {
+      latitude: {
+        type: Number,
+      },
+      longitude: {
+        type: Number,
+      },
+      setAt: {
+        type: Date,
+      },
+    },
+    isDeliveryProfileComplete: {
+      type: Boolean,
+      default: false,
+    },
     avatarInitials: {
       type: String,
       default: "CU",
