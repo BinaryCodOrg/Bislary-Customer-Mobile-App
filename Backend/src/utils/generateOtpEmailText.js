@@ -37,15 +37,15 @@ const generateOtpEmailText = (otpCode) => `
 <body>
   <div class="container">
     <div class="image-container">
-      <img src="cid:image001" alt="Adviser Simplicity Logo"/>
+      <img src="cid:image001" alt="HydraLink Logo"/>
     </div>
     <h1>Verify Your Login</h1>
     <p><strong>Dear User,</strong></p>
-    <p>Use the following One-Time Password (OTP) to complete your login to Adviser Simplicity:</p>
+    <p>Use the following One-Time Password (OTP) to complete your login to HydraLink:</p>
     <div class="otp-box">${otpCode}</div>
     <p>This OTP is valid for <strong>10 minutes</strong>. After verification you will not need a new OTP for 3 hours.</p>
     <p style="margin-top: 20px;">If you did not attempt to log in, please ignore this email.</p>
-    <p>Regards,<br/><strong>The Adviser Simplicity Team</strong><br/>Your Success, Made Simple</p>
+    <p>Regards,<br/><strong>The HydraLink Team</strong></p>
   </div>
 </body>
 </html>

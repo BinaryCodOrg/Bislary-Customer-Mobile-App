@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
@@ -16,7 +17,9 @@ export function AppBottomSheet({ children, title, visible, onClose }) {
   const insets = useSafeAreaInsets();
   const progress = useSharedValue(visible ? 1 : 0);
 
-  progress.value = withTiming(visible ? 1 : 0, { duration: 240 });
+  useEffect(() => {
+    progress.value = withTiming(visible ? 1 : 0, { duration: 240 });
+  }, [visible, progress]);
 
   const sheetStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: interpolate(progress.value, [0, 1], [420, 0]) }],

@@ -64,13 +64,14 @@ export function PointsBalanceCard({
   const progress = Math.min(points / nextTierPoints, 1);
 
   return (
-    <Animated.View entering={FadeInDown.duration(400)} style={cardStyle}>
-      <LinearGradient
-        colors={[palette.primary, "#6C7BFF", "#5160F0"]}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 1, y: 1 }}
-        style={styles.card}
-      >
+    <Animated.View entering={FadeInDown.duration(400)}>
+      <Animated.View style={cardStyle}>
+        <LinearGradient
+          colors={[palette.primary, "#6C7BFF", "#5160F0"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 1, y: 1 }}
+          style={styles.card}
+        >
         <View style={styles.headerRow}>
           <View style={styles.iconWrap}>
             <MaterialCommunityIcons
@@ -120,7 +121,8 @@ export function PointsBalanceCard({
             style={styles.progressBar}
           />
         </View>
-      </LinearGradient>
+        </LinearGradient>
+      </Animated.View>
     </Animated.View>
   );
 }

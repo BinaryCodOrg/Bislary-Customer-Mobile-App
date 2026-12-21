@@ -13,7 +13,7 @@ export function ReferralModal({
 }) {
   const copyCode = async () => {
     await Share.share({
-      message: `Join Bislary Rewards with my referral code ${code} and unlock bonus loyalty points on your first order.`,
+      message: `Join HydraLink with my referral code ${code} and unlock bonus loyalty points on your first order.`,
     });
     onCopied();
   };

@@ -236,6 +236,7 @@ export function HomeDashboard() {
     <SafeAreaView style={styles.safeArea} edges={["top"]}>
       <View style={styles.container}>
         <ScrollView
+          key="dashboard-scroll"
           contentContainerStyle={styles.content}
           showsVerticalScrollIndicator={false}
         >
@@ -434,24 +435,28 @@ export function HomeDashboard() {
             style={styles.quickActionsWrap}
           >
             <QuickActionCard
+              key="quick-scan"
               icon="qrcode-scan"
               label="Scan QR"
               accent="#EEF1FF"
               onPress={() => setActiveModal("scanQR")}
             />
             <QuickActionCard
+              key="quick-redeem"
               icon="gift-outline"
               label="Redeem"
               accent="#FFF1E8"
               onPress={() => openRedeem(rewards[0])}
             />
             <QuickActionCard
+              key="quick-refer"
               icon="account-multiple-outline"
               label="Refer"
               accent="#EFFBF4"
               onPress={() => setActiveModal("refer")}
             />
             <QuickActionCard
+              key="quick-history"
               icon="history"
               label="History"
               accent="#F5F2FF"
@@ -466,9 +471,9 @@ export function HomeDashboard() {
               onPressAction={() => setActiveModal("rewards")}
             />
             <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {rewards.map((reward) => (
+              {rewards.map((reward, index) => (
                 <RewardCard
-                  key={reward.id}
+                  key={reward.id?.toString() ?? `reward-${index}`}
                   item={reward}
                   onPress={() => openRedeem(reward)}
                 />
@@ -514,8 +519,11 @@ export function HomeDashboard() {
               onPressAction={() => setActiveModal("history")}
             />
             <View style={styles.transactionsList}>
-              {transactions.slice(0, 2).map((item) => (
-                <TransactionListItem key={item.id} item={item} />
+              {transactions.slice(0, 2).map((item, index) => (
+                <TransactionListItem
+                  key={item.id?.toString() ?? `transaction-${index}`}
+                  item={item}
+                />
               ))}
             </View>
           </Animated.View>
@@ -523,6 +531,7 @@ export function HomeDashboard() {
           <ShopLocationCard />
         </ScrollView>
         <AppBottomNav
+          key="dashboard-nav"
           items={[
             { key: "home", label: "Home", icon: "home-variant", active: true },
             { key: "rewards", label: "Rewards", icon: "gift-outline" },
@@ -555,6 +564,7 @@ export function HomeDashboard() {
           }}
         />
         <ScanQR
+          key="modal-scan"
           visible={activeModal === "scanQR"}
           onClose={() => setActiveModal("")}
           referralCode={profile.referralCode}
@@ -565,6 +575,7 @@ export function HomeDashboard() {
         />
 
         <RewardsModal
+          key="modal-rewards"
           visible={activeModal === "rewards"}
           rewards={rewards}
           onClose={() => setActiveModal("none")}
@@ -572,6 +583,7 @@ export function HomeDashboard() {
         />
 
         <NewBottleOrderModal
+          key="modal-new-bottle"
           visible={activeModal === "newBottleOrder"}
           quantity={quantity}
           onDecrease={decrementQuantity}
@@ -581,6 +593,7 @@ export function HomeDashboard() {
           loading={actionLoading}
         />
         <RedeemModal
+          key="modal-redeem"
           visible={activeModal === "redeem"}
           reward={selectedReward}
           pointsBalance={loyalty.pointsBalance}
@@ -589,27 +602,32 @@ export function HomeDashboard() {
           loading={actionLoading}
         />
         <ReferralModal
+          key="modal-referral"
           visible={activeModal === "refer"}
           code={profile.referralCode}
           onClose={() => setActiveModal("none")}
           onCopied={() => setToastMessage("Referral code copied to clipboard.")}
         />
         <TransactionHistoryModal
+          key="modal-history"
           visible={activeModal === "history"}
           transactions={transactions}
           onClose={() => setActiveModal("none")}
         />
         <ProfileModal
+          key="modal-profile"
           visible={activeModal === "profile"}
           onClose={() => setActiveModal("none")}
         />
         <NotificationsModal
+          key="modal-notifications"
           visible={activeModal === "notifications"}
           notifications={notifications}
           onClose={() => setActiveModal("none")}
         />
 
         <Snackbar
+          key="dashboard-snackbar"
           visible={Boolean(toastMessage)}
           onDismiss={() => setToastMessage("")}
           duration={2500}

@@ -21,7 +21,7 @@ export function SplashScreen() {
       </Animated.View>
       <Animated.View entering={FadeInDown.delay(120).duration(500)} style={styles.textWrap}>
         <Text variant="headlineMedium" style={styles.title}>
-          Bislary Rewards
+          HydraLink
         </Text>
         <Text variant="bodyLarge" style={styles.subtitle}>
           Premium hydration loyalty for every refill, bottle, and referral.

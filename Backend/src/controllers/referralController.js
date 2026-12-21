@@ -97,7 +97,7 @@ const shareReferralHandler = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     referralCode: req.user.referralCode,
-    shareMessage: `Join Bislary Rewards with my referral code ${req.user.referralCode} and unlock bonus points.`,
+    shareMessage: `Join HydraLink with my referral code ${req.user.referralCode} and unlock bonus points.`,
   });
 });
 
