@@ -60,8 +60,8 @@ export function RedeemModal({
 
       <Text variant="bodyMedium" style={styles.info}>
         {canRedeem
-          ? 'This reward is available right now and can be applied to the next plant order.'
-          : 'You need a few more points before this reward becomes available.'}
+          ? `Confirm to redeem your free 19L refill. ${reward.pointsCost} points will be deducted from your balance automatically.`
+          : `Earn ${reward.pointsCost} points to unlock 1 free refill. You need ${reward.pointsCost - pointsBalance} more points.`}
       </Text>
 
       <Button mode="contained" onPress={onConfirm} disabled={!canRedeem || loading} loading={loading}>

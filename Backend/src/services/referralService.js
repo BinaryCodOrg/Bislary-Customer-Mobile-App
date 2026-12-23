@@ -1,4 +1,9 @@
-const { REFERRER_FIRST_ORDER_POINTS } = require("../constants/referrals");
+const {
+  REFERRER_FIRST_ORDER_POINTS,
+} = require("../constants/referrals");
+
+const ALREADY_ATTACHED_REFERRAL_MESSAGE =
+  "You have already attached a referral code.";
 const { BottleOrder } = require("../models/BottleOrder");
 const { LoyaltyWallet } = require("../models/LoyaltyWallet");
 const { Referral } = require("../models/Referral");
@@ -37,18 +42,13 @@ async function linkReferralForUser(referredUser, referralCode) {
   if (existingOrders > 0) {
     throw new ApiError(
       400,
-      "Add a referral code before your first order to link your account.",
+      "Referral codes must be added before your first order. You have already placed an order on this account.",
     );
   }
 
   const existing = await Referral.findOne({ referredUserId: referredUser._id });
   if (existing) {
-    throw new ApiError(
-      400,
-      existing.referralCode.toUpperCase() === referrer.referralCode.toUpperCase()
-        ? "You have already linked this referral code."
-        : "This account has already linked a referral code.",
-    );
+    throw new ApiError(400, ALREADY_ATTACHED_REFERRAL_MESSAGE);
   }
 
   let referral;
@@ -63,7 +63,7 @@ async function linkReferralForUser(referredUser, referralCode) {
     });
   } catch (error) {
     if (error?.code === 11000) {
-      throw new ApiError(400, "This referral code is already linked to your account.");
+      throw new ApiError(400, ALREADY_ATTACHED_REFERRAL_MESSAGE);
     }
     throw error;
   }

@@ -14,25 +14,13 @@ async function ensureSeedData() {
   if (!rewardCount) {
     await Reward.insertMany([
       {
-        title: "Free 19L Refill",
-        subtitle: "Perfect for weekly refill customers",
-        pointsCost: 100,
-        icon: "water-outline",
+        slug: "free-19l-refill",
+        title: "1 Free 19L Refill",
+        subtitle: "Redeem when you have 500 points",
+        pointsCost: 500,
+        icon: "water-sync",
         accent: "#ECEEFF",
-      },
-      {
-        title: "Rs50 Discount",
-        subtitle: "Apply on your next monthly order",
-        pointsCost: 150,
-        icon: "ticket-percent-outline",
-        accent: "#EBFFF1",
-      },
-      {
-        title: "1 Bottle Free",
-        subtitle: "Unlock a complimentary bottle reward",
-        pointsCost: 200,
-        icon: "cup-water",
-        accent: "#FFF3EA",
+        active: true,
       },
     ]);
   }

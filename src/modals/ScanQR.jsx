@@ -59,9 +59,19 @@ export function ScanQR({ visible, onClose, referralCode, onRegisterReferral }) {
     })();
   }, [visible, mode, requestPermission]);
 
-  const handleBarCodeScanned = ({ data }) => {
-    setScanned(true);
+  const submitReferralCode = async (rawCode) => {
+    if (!rawCode || !onRegisterReferral) {
+      return;
+    }
 
+    setScanned(true);
+    const ok = await onRegisterReferral(rawCode);
+    if (!ok) {
+      setScanned(false);
+    }
+  };
+
+  const handleBarCodeScanned = ({ data }) => {
     let extractedCode = null;
 
     if (data.includes('referrer=')) {
@@ -72,8 +82,8 @@ export function ScanQR({ visible, onClose, referralCode, onRegisterReferral }) {
       extractedCode = data;
     }
 
-    if (extractedCode && onRegisterReferral) {
-      onRegisterReferral(extractedCode);
+    if (extractedCode) {
+      submitReferralCode(extractedCode);
     }
   };
 
@@ -84,11 +94,8 @@ export function ScanQR({ visible, onClose, referralCode, onRegisterReferral }) {
     }
 
     setSubmittingManual(true);
-    setScanned(true);
     try {
-      await onRegisterReferral(code);
-    } catch {
-      setScanned(false);
+      await submitReferralCode(code);
     } finally {
       setSubmittingManual(false);
     }

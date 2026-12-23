@@ -76,7 +76,8 @@ function formatLoyalty(wallet) {
 
 function formatReward(reward) {
   return {
-    // id: reward._id.toString(),
+    id: reward._id.toString(),
+    slug: reward.slug,
     title: reward.title,
     subtitle: reward.subtitle,
     pointsCost: reward.pointsCost,
@@ -87,7 +88,7 @@ function formatReward(reward) {
 
 function formatTransaction(transaction) {
   return {
-    // id: transaction._id.toString(),
+    id: transaction._id.toString(),
     title: transaction.title,
     date: formatDate(transaction.createdAt),
     points: transaction.points,

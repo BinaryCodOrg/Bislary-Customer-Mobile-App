@@ -1,0 +1,7 @@
+const FREE_REFILL_REWARD_SLUG = "free-19l-refill";
+const FREE_REFILL_POINTS_COST = 500;
+
+module.exports = {
+  FREE_REFILL_REWARD_SLUG,
+  FREE_REFILL_POINTS_COST,
+};

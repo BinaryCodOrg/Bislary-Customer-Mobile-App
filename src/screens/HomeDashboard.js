@@ -25,6 +25,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { ScanQR } from "../modals/ScanQR";
 import { DeliveryAddressForm } from "../components/DeliveryAddressForm";
+import { ReferralLinkedCelebration } from "../components/ReferralLinkedCelebration";
 import { AppBottomNav } from "../components/AppBottomNav";
 import {
   buildFormattedAddress,
@@ -84,6 +85,11 @@ export function HomeDashboard() {
   const [toastMessage, setToastMessage] = useState("");
   const [quantity, setQuantity] = useState(1);
   const [actionLoading, setActionLoading] = useState(false);
+  const [celebration, setCelebration] = useState({
+    visible: false,
+    title: "",
+    message: "",
+  });
 
   // 1. Add state inside your component
   const [snackbar, setSnackbar] = useState({
@@ -163,6 +169,10 @@ export function HomeDashboard() {
   }
 
   const openRedeem = (reward) => {
+    if (!reward?.id) {
+      setToastMessage("Rewards are still loading. Try again in a moment.");
+      return;
+    }
     setSelectedReward(reward);
     setActiveModal("redeem");
   };
@@ -187,23 +197,37 @@ export function HomeDashboard() {
     const code = decodeURIComponent(String(scannedCode)).split(/[&?#]/)[0].trim();
     if (!code) {
       setToastMessage("Could not read that referral code.");
-      throw new Error("Missing referral code");
+      return false;
     }
 
+    const alreadyAttachedMessage = "You have already attached a referral code.";
+
     try {
+      const summary = await referralApi.getMyReferrals();
+      if (summary?.asReferred?.linked) {
+        setToastMessage(alreadyAttachedMessage);
+        return false;
+      }
+
       const result = await referralApi.applyReferralCode(code);
       const latestNotifications = await userApi.getNotifications();
       setNotifications(latestNotifications);
-      setToastMessage(
-        result.message ||
-          "Referral linked. Your friend earns points when you place your first order.",
-      );
       setActiveModal("none");
+      setCelebration({
+        visible: true,
+        title: "Referral linked!",
+        message:
+          result.message ||
+          "Referral linked. Place your first order so your friend can earn 50 points.",
+      });
+      return true;
     } catch (error) {
-      setToastMessage(
-        formatApiErrorMessage(error, "This referral code could not be applied."),
+      const message = formatApiErrorMessage(
+        error,
+        "This referral code could not be applied.",
       );
-      throw error;
+      setToastMessage(message);
+      return false;
     }
   };
 
@@ -250,9 +274,25 @@ export function HomeDashboard() {
     try {
       setActionLoading(true);
       const response = await rewardsApi.redeemReward(selectedReward.id);
+      if (response.loyalty) {
+        setLoyalty(response.loyalty);
+      }
+      if (response.transaction) {
+        setTransactions((current) => [response.transaction, ...current]);
+      }
+      if (response.notification) {
+        setNotifications((current) => [response.notification, ...current]);
+      }
       await refreshActivityData();
-      setToastMessage(response.message || `${selectedReward.title} redeemed.`);
       setActiveModal("none");
+      setSelectedReward(null);
+      setCelebration({
+        visible: true,
+        title: response.celebrationTitle || "Redeemed!",
+        message:
+          response.message ||
+          "You redeemed 1 free refill. 500 points were deducted from your account.",
+      });
     } catch (error) {
       setToastMessage(
         error.response?.data?.message || "Unable to redeem this reward.",
@@ -801,6 +841,15 @@ export function HomeDashboard() {
         >
           {toastMessage}
         </Snackbar>
+
+        <ReferralLinkedCelebration
+          visible={celebration.visible}
+          title={celebration.title}
+          message={celebration.message}
+          onDismiss={() =>
+            setCelebration({ visible: false, title: "", message: "" })
+          }
+        />
       </View>
     </SafeAreaView>
   );
