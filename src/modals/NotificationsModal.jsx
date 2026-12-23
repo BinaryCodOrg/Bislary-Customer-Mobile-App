@@ -11,7 +11,12 @@ export function NotificationsModal({
 }) {
   return (
     <AppBottomSheet title="Notifications" visible={visible} onClose={onClose}>
-      <ScrollView contentContainerStyle={styles.list} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.list}
+        showsVerticalScrollIndicator
+        nestedScrollEnabled
+      >
         {notifications.map((item) => (
           <Surface key={item.id} style={styles.card} elevation={0}>
             <View style={styles.header}>
@@ -34,6 +39,9 @@ export function NotificationsModal({
 }
 
 const styles = StyleSheet.create({
+  scroll: {
+    maxHeight: 400,
+  },
   list: {
     gap: spacing.md,
     paddingBottom: spacing.sm,

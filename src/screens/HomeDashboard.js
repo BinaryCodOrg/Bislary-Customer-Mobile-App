@@ -50,6 +50,7 @@ import { ReferralModal } from "../modals/ReferralModal";
 import { RewardsModal } from "../modals/RewardsModal";
 import { TransactionHistoryModal } from "../modals/TransactionHistoryModal";
 import { orderApi } from "../services/orderApi";
+import { referralApi } from "../services/referralApi";
 import { rewardsApi } from "../services/rewardsApi";
 import { transactionApi } from "../services/transactionApi";
 import {
@@ -180,6 +181,30 @@ export function HomeDashboard() {
 
   const handleScanBonus = async () => {
     setActiveModal("scan");
+  };
+
+  const handleRegisterReferral = async (scannedCode) => {
+    const code = decodeURIComponent(String(scannedCode)).split(/[&?#]/)[0].trim();
+    if (!code) {
+      setToastMessage("Could not read that referral code.");
+      throw new Error("Missing referral code");
+    }
+
+    try {
+      const result = await referralApi.applyReferralCode(code);
+      const latestNotifications = await userApi.getNotifications();
+      setNotifications(latestNotifications);
+      setToastMessage(
+        result.message ||
+          "Referral linked. Your friend earns points when you place your first order.",
+      );
+      setActiveModal("none");
+    } catch (error) {
+      setToastMessage(
+        formatApiErrorMessage(error, "This referral code could not be applied."),
+      );
+      throw error;
+    }
   };
 
   const refreshActivityData = async () => {
@@ -640,8 +665,8 @@ export function HomeDashboard() {
                   Refer & Earn
                 </Text>
                 <Text variant="bodyMedium" style={styles.referralSubtitle}>
-                  Refer a friend and earn 50 points when they place their first
-                  order.
+                  Earn 50 points when a friend links your code and places their
+                  first order.
                 </Text>
               </View>
               <TouchableRipple
@@ -713,10 +738,7 @@ export function HomeDashboard() {
           visible={activeModal === "scanQR"}
           onClose={() => setActiveModal("")}
           referralCode={profile.referralCode}
-          onRegisterReferral={(scannedCode) => {
-            console.log("Registering referral:", scannedCode);
-            // Trigger API call to register the referral on your backend
-          }}
+          onRegisterReferral={handleRegisterReferral}
         />
 
         <RewardsModal

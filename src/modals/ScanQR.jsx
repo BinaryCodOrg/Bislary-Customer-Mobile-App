@@ -2,7 +2,13 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useEffect, useState } from 'react';
 import { Alert, Linking as RNLinking, StyleSheet, View } from 'react-native';
-import { ActivityIndicator, Button, SegmentedButtons, Text } from 'react-native-paper';
+import {
+  ActivityIndicator,
+  Button,
+  SegmentedButtons,
+  Text,
+  TextInput,
+} from 'react-native-paper';
 import QRCode from 'react-native-qrcode-svg';
 
 import { AppBottomSheet } from '../components/AppBottomSheet';
@@ -18,6 +24,8 @@ export function ScanQR({ visible, onClose, referralCode, onRegisterReferral }) {
   const [permission, requestPermission] = useCameraPermissions();
   const [scanned, setScanned] = useState(false);
   const [cameraReady, setCameraReady] = useState(false);
+  const [manualCode, setManualCode] = useState('');
+  const [submittingManual, setSubmittingManual] = useState(false);
 
   const qrPayload = `${PLAY_STORE_URL}&referrer=${referralCode}`;
 
@@ -26,6 +34,8 @@ export function ScanQR({ visible, onClose, referralCode, onRegisterReferral }) {
       setMode('share');
       setScanned(false);
       setCameraReady(false);
+      setManualCode('');
+      setSubmittingManual(false);
     }
   }, [visible]);
 
@@ -67,6 +77,23 @@ export function ScanQR({ visible, onClose, referralCode, onRegisterReferral }) {
     }
   };
 
+  const applyManualCode = async () => {
+    const code = manualCode.trim();
+    if (!code || !onRegisterReferral) {
+      return;
+    }
+
+    setSubmittingManual(true);
+    setScanned(true);
+    try {
+      await onRegisterReferral(code);
+    } catch {
+      setScanned(false);
+    } finally {
+      setSubmittingManual(false);
+    }
+  };
+
   const showScanner = visible && mode === 'scan';
 
   return (
@@ -102,7 +129,7 @@ export function ScanQR({ visible, onClose, referralCode, onRegisterReferral }) {
             </Text>
 
             <Text variant="bodySmall" style={styles.subtitle}>
-              Friends can scan this QR to install HydraLink with your referral code.
+              Friends scan to link your code in the app before their first order.
             </Text>
           </View>
         ) : (
@@ -163,6 +190,33 @@ export function ScanQR({ visible, onClose, referralCode, onRegisterReferral }) {
                 ) : null}
               </View>
             )}
+
+            <View style={styles.manualEntry}>
+              <Text variant="labelLarge" style={styles.manualLabel}>
+                Or enter code manually
+              </Text>
+              <TextInput
+                mode="outlined"
+                label="Referral code"
+                placeholder="e.g. REF3ABJD"
+                value={manualCode}
+                onChangeText={(text) => setManualCode(text.toUpperCase())}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                style={styles.manualInput}
+                disabled={submittingManual}
+              />
+              <Button
+                mode="contained"
+                icon="ticket-confirmation-outline"
+                onPress={applyManualCode}
+                loading={submittingManual}
+                disabled={!manualCode.trim() || submittingManual}
+                style={styles.manualBtn}
+              >
+                Apply referral code
+              </Button>
+            </View>
           </View>
         )}
 
@@ -255,6 +309,21 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255,255,255,0.95)',
     justifyContent: 'center',
     alignItems: 'center',
+  },
+  manualEntry: {
+    width: '100%',
+    marginTop: spacing.md,
+    gap: spacing.sm,
+  },
+  manualLabel: {
+    color: palette.text,
+    fontWeight: '600',
+  },
+  manualInput: {
+    backgroundColor: '#FFF',
+  },
+  manualBtn: {
+    borderRadius: 12,
   },
   closeBtn: {
     width: '100%',

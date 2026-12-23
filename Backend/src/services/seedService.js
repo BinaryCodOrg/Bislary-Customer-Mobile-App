@@ -137,19 +137,6 @@ async function ensureSeedData() {
     });
   }
 
-  const referralCount = await Referral.countDocuments({
-    referrerUserId: user._id,
-  });
-
-  if (!referralCount) {
-    await Referral.create({
-      referrerUserId: user._id,
-      referredPhone: "+91 91234 56789",
-      status: "rewarded",
-      rewardPoints: 50,
-    });
-  }
-
   return user;
 }
 

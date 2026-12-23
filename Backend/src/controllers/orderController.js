@@ -13,6 +13,7 @@ const {
   createNotification,
   createTransaction,
 } = require("../services/activityService");
+const { rewardReferrerOnReferredUserOrder } = require("../services/referralService");
 
 const createBottleOrderValidation = [
   body("quantity")
@@ -53,8 +54,10 @@ const createBottleOrderHandler = asyncHandler(async (req, res) => {
   const notification = await createNotification({
     userId: req.user._id,
     title: "Bottle order confirmed",
-    body: `${quantity} ${req.body.orderType} 19L bottle${quantity > 1 ? "s have" : " has"} been ordered successfully.`,
+    body: `${quantity} ${req.body.orderType || "refill"} 19L bottle${quantity > 1 ? "s have" : " has"} been ordered successfully.`,
   });
+
+  await rewardReferrerOnReferredUserOrder(req.user._id, order._id);
 
   res.status(201).json({
     success: true,
