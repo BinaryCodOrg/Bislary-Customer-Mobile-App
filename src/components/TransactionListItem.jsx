@@ -2,31 +2,58 @@ import { StyleSheet, View } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Chip, Text } from 'react-native-paper';
 
-import { palette, radii, shadows, spacing } from '../constants/tokens';
+import { radii, shadows, spacing } from '../constants/tokens';
+import { useAppTheme } from '../theme';
 
 export function TransactionListItem({ item }) {
+  const { colors, colorScheme } = useAppTheme();
   const isPositive = item.points > 0;
 
+  const earnedChipBg =
+    colorScheme === 'dark' ? 'rgba(88, 214, 152, 0.18)' : '#E8FAF0';
+  const redeemedChipBg =
+    colorScheme === 'dark' ? 'rgba(255, 135, 149, 0.18)' : '#FFF0F2';
+
   return (
-    <View style={styles.card}>
+    <View
+      style={[
+        styles.card,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+        },
+      ]}
+    >
       <View style={styles.leading}>
-        <View style={styles.iconWrap}>
-          <MaterialCommunityIcons name="water" size={24} color={palette.primary} />
+        <View style={[styles.iconWrap, { backgroundColor: colors.surfaceMuted }]}>
+          <MaterialCommunityIcons name="water" size={24} color={colors.primary} />
         </View>
         <View style={styles.textWrap}>
-          <Text variant="titleSmall" style={styles.title}>
+          <Text variant="titleSmall" style={[styles.title, { color: colors.text }]}>
             {item.title}
           </Text>
-          <Text variant="bodySmall" style={styles.meta}>
+          <Text variant="bodySmall" style={{ color: colors.textMuted }}>
             {item.date}
           </Text>
         </View>
       </View>
       <View style={styles.trailing}>
-        <Chip compact style={item.status === 'redeemed' ? styles.redeemedChip : styles.earnedChip}>
+        <Chip
+          compact
+          style={{
+            backgroundColor:
+              item.status === 'redeemed' ? redeemedChipBg : earnedChipBg,
+          }}
+        >
           {item.status === 'redeemed' ? 'Redeemed' : 'Delivered'}
         </Chip>
-        <Text variant="titleSmall" style={[styles.points, isPositive ? styles.positive : styles.negative]}>
+        <Text
+          variant="titleSmall"
+          style={[
+            styles.points,
+            { color: isPositive ? colors.success : colors.danger },
+          ]}
+        >
           {isPositive ? '+' : ''}
           {item.points}
         </Text>
@@ -37,12 +64,12 @@ export function TransactionListItem({ item }) {
 
 const styles = StyleSheet.create({
   card: {
-    backgroundColor: palette.surface,
     borderRadius: radii.md,
     padding: spacing.md,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    borderWidth: 1,
     ...shadows.card,
   },
   leading: {
@@ -55,7 +82,6 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: radii.md,
-    backgroundColor: palette.surfaceMuted,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -64,29 +90,13 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   title: {
-    color: palette.text,
     fontWeight: '700',
-  },
-  meta: {
-    color: palette.textMuted,
   },
   trailing: {
     alignItems: 'flex-end',
     gap: spacing.xs,
   },
-  earnedChip: {
-    backgroundColor: '#E8FAF0',
-  },
-  redeemedChip: {
-    backgroundColor: '#FFF0F2',
-  },
   points: {
     fontWeight: '800',
-  },
-  positive: {
-    color: palette.success,
-  },
-  negative: {
-    color: palette.danger,
   },
 });

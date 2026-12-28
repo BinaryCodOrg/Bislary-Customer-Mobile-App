@@ -62,10 +62,26 @@ export function useAppTheme() {
       },
     };
 
+    const quickActionAccents =
+      colorScheme === 'dark'
+        ? {
+            scan: colors.surfaceMuted,
+            redeem: 'rgba(248, 184, 78, 0.16)',
+            refer: 'rgba(88, 214, 152, 0.16)',
+            history: 'rgba(122, 132, 246, 0.2)',
+          }
+        : {
+            scan: colors.surfaceMuted,
+            redeem: '#FFF1E8',
+            refer: '#EFFBF4',
+            history: '#F5F2FF',
+          };
+
     const appTheme = {
       colorScheme,
       themeMode: resolvedMode,
       colors,
+      quickActionAccents,
       paperTheme,
       navigationTheme: {
         ...navigationTheme,

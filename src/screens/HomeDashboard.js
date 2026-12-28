@@ -77,7 +77,7 @@ import {
 } from "../store/atoms";
 
 export function HomeDashboard() {
-  const { colors } = useAppTheme();
+  const { colors, quickActionAccents } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const [auth] = useAtom(authAtom);
   const [profile, setProfile] = useAtom(profileAtom);
@@ -732,28 +732,28 @@ export function HomeDashboard() {
               key="quick-scan"
               icon="qrcode-scan"
               label="Scan QR"
-              accent={colors.surfaceMuted}
+              accent={quickActionAccents.scan}
               onPress={() => setActiveModal("scanQR")}
             />
             <QuickActionCard
               key="quick-redeem"
               icon="gift-outline"
               label="Redeem"
-              accent="#FFF1E8"
+              accent={quickActionAccents.redeem}
               onPress={() => openRedeem(rewards[0])}
             />
             <QuickActionCard
               key="quick-refer"
               icon="account-multiple-outline"
               label="Refer"
-              accent="#EFFBF4"
+              accent={quickActionAccents.refer}
               onPress={() => setActiveModal("refer")}
             />
             <QuickActionCard
               key="quick-history"
               icon="history"
               label="History"
-              accent="#F5F2FF"
+              accent={quickActionAccents.history}
               onPress={() => setActiveModal("history")}
             />
           </Animated.View>
