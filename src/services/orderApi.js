@@ -9,4 +9,8 @@ export const orderApi = {
     const response = await apiClient.get("/orders/recent");
     return response.data;
   },
+  async cancelOrder(orderId) {
+    const response = await apiClient.post(`/orders/${orderId}/cancel`);
+    return response.data;
+  },
 };

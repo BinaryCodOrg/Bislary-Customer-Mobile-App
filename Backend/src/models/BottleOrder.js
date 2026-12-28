@@ -23,7 +23,12 @@ const bottleOrderSchema = new mongoose.Schema(
     },
     status: {
       type: String,
+      enum: ["confirmed", "delivered", "cancelled"],
       default: "confirmed",
+    },
+    pointsAwarded: {
+      type: Boolean,
+      default: false,
     },
     etaLabel: {
       type: String,

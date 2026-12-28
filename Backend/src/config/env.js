@@ -31,6 +31,8 @@ const env = {
     brevoApi: process.env.SMTP_Brevo_ApiKey || "smtp.gmail.com",
   },
   autoSeed: process.env.AUTO_SEED !== "false",
+  autoDeliverOnCreate: process.env.AUTO_DELIVER_ON_CREATE === "true",
+  adminApiKey: process.env.ADMIN_API_KEY || "",
 };
 
 module.exports = {

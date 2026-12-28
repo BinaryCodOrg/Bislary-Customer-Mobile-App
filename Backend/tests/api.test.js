@@ -1,6 +1,7 @@
 process.env.NODE_ENV = "test";
 process.env.AUTO_SEED = "true";
 process.env.DEV_OTP_CODE = "1234";
+process.env.AUTO_DELIVER_ON_CREATE = "true";
 
 const request = require("supertest");
 

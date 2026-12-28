@@ -3,7 +3,10 @@ import { useAtom } from "jotai";
 import { useFocusEffect } from "@react-navigation/native";
 import { useCallback, useMemo, useState } from "react";
 import {
+  Alert,
   Image,
+  KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   TouchableOpacity,
@@ -38,6 +41,7 @@ import { PointsBalanceCard } from "../components/PointsBalanceCard";
 import { QuickActionCard } from "../components/QuickActionCard";
 import { RewardCard } from "../components/RewardCard";
 import { SectionTitle } from "../components/SectionTitle";
+import { RecentOrderListItem } from "../components/RecentOrderListItem";
 import { TransactionListItem } from "../components/TransactionListItem";
 import { radii, shadows, spacing } from "../constants/tokens";
 import { useAppTheme } from "../theme";
@@ -49,6 +53,7 @@ import { ProfileModal } from "../modals/ProfileModal";
 import { RedeemModal } from "../modals/RedeemModal";
 import { ReferralModal } from "../modals/ReferralModal";
 import { RewardsModal } from "../modals/RewardsModal";
+import { RecentOrdersModal } from "../modals/RecentOrdersModal";
 import { TransactionHistoryModal } from "../modals/TransactionHistoryModal";
 import { orderApi } from "../services/orderApi";
 import { referralApi } from "../services/referralApi";
@@ -66,6 +71,7 @@ import {
   loyaltyAtom,
   notificationsAtom,
   profileAtom,
+  recentOrdersAtom,
   rewardsAtom,
   transactionsAtom,
 } from "../store/atoms";
@@ -79,8 +85,10 @@ export function HomeDashboard() {
   const [rewards, setRewards] = useAtom(rewardsAtom);
   const [transactions, setTransactions] = useAtom(transactionsAtom);
   const [notifications, setNotifications] = useAtom(notificationsAtom);
+  const [recentOrders, setRecentOrders] = useAtom(recentOrdersAtom);
 
   const [activeModal, setActiveModal] = useState("none");
+  const [cancellingOrderId, setCancellingOrderId] = useState(null);
   const [selectedReward, setSelectedReward] = useState(null);
   const [toastMessage, setToastMessage] = useState("");
   const [quantity, setQuantity] = useState(1);
@@ -156,12 +164,24 @@ export function HomeDashboard() {
         }
       };
 
+      const refreshOrders = async () => {
+        try {
+          const orders = await orderApi.getRecentOrders();
+          if (active) {
+            setRecentOrders(orders);
+          }
+        } catch {
+          // Keep existing list if refresh fails.
+        }
+      };
+
       refreshProfile();
+      refreshOrders();
 
       return () => {
         active = false;
       };
-    }, [profile?.email, setProfile]),
+    }, [profile?.email, setProfile, setRecentOrders]),
   );
 
   if (!profile) {
@@ -232,18 +252,62 @@ export function HomeDashboard() {
   };
 
   const refreshActivityData = async () => {
-    const [nextLoyalty, nextTransactions, nextNotifications, nextRewards] =
+    const [nextLoyalty, nextTransactions, nextNotifications, nextRewards, nextOrders] =
       await Promise.all([
         userApi.getLoyaltySummary(),
         transactionApi.getTransactions(),
         userApi.getNotifications(),
         rewardsApi.getRewards(),
+        orderApi.getRecentOrders(),
       ]);
 
     setLoyalty(nextLoyalty);
     setTransactions(nextTransactions);
     setNotifications(nextNotifications);
     setRewards(nextRewards);
+    setRecentOrders(nextOrders);
+  };
+
+  const handleCancelOrder = (order) => {
+    if (!order?.id) {
+      return;
+    }
+
+    Alert.alert(
+      "Cancel order?",
+      `Cancel your ${order.quantity}x ${order.productType} order? This cannot be undone.`,
+      [
+        { text: "Keep order", style: "cancel" },
+        {
+          text: "Cancel order",
+          style: "destructive",
+          onPress: async () => {
+            try {
+              setCancellingOrderId(order.id);
+              const result = await orderApi.cancelOrder(order.id);
+              setRecentOrders((current) =>
+                current.map((item) =>
+                  item.id === order.id ? result.order : item,
+                ),
+              );
+              if (result.notification) {
+                setNotifications((current) => [
+                  result.notification,
+                  ...current,
+                ]);
+              }
+              setToastMessage(result.message || "Order cancelled.");
+            } catch (error) {
+              setToastMessage(
+                formatApiErrorMessage(error, "Unable to cancel this order."),
+              );
+            } finally {
+              setCancellingOrderId(null);
+            }
+          },
+        },
+      ],
+    );
   };
 
   const handleBottleOrderConfirm = async () => {
@@ -254,8 +318,19 @@ export function HomeDashboard() {
         address: profile.address,
         orderType: "new",
       });
-      await refreshActivityData();
-      setToastMessage(response.message || "Bottle order created successfully.");
+      if (response.order) {
+        setRecentOrders((current) => [response.order, ...current]);
+      } else {
+        const orders = await orderApi.getRecentOrders();
+        setRecentOrders(orders);
+      }
+      if (response.notification) {
+        setNotifications((current) => [response.notification, ...current]);
+      }
+      setToastMessage(
+        response.message ||
+          "Bottle order created. You can cancel it from Recent Orders while it is confirmed.",
+      );
       setActiveModal("none");
     } catch (error) {
       setToastMessage(
@@ -333,25 +408,29 @@ export function HomeDashboard() {
       console.log(orderPlaced);
 
       if (orderPlaced.success) {
-        // 1. Update Loyalty Summary
         if (orderPlaced.loyalty) {
           setLoyalty(orderPlaced.loyalty);
         }
-
-        // 2. Prepend new transaction to the top of the list
         if (orderPlaced.transaction) {
           setTransactions((prev) => [orderPlaced.transaction, ...(prev || [])]);
         }
-
-        // 3. Prepend new notification to the top of the list
         if (orderPlaced.notification) {
           setNotifications((prev) => [
             orderPlaced.notification,
             ...(prev || []),
           ]);
         }
+        if (orderPlaced.order) {
+          setRecentOrders((prev) => [orderPlaced.order, ...(prev || [])]);
+        } else {
+          const orders = await orderApi.getRecentOrders();
+          setRecentOrders(orders);
+        }
 
-        setToastMessage("🎉 Order placed successfully!");
+        setToastMessage(
+          orderPlaced.message ||
+            "Order placed successfully. Points are added on delivery.",
+        );
       }
     } catch (error) {
       console.error("Order placement failed:", error);
@@ -567,6 +646,10 @@ export function HomeDashboard() {
 
           {/* Profile Details Dialog (React Native Paper) */}
           <Portal>
+            <KeyboardAvoidingView
+              behavior={Platform.OS === "ios" ? "padding" : "height"}
+              style={styles.dialogKeyboardWrap}
+            >
             <Dialog
               visible={isProfileModalVisible}
               onDismiss={() => setProfileModalVisible(false)}
@@ -638,6 +721,7 @@ export function HomeDashboard() {
                 </Button>
               </Dialog.Actions>
             </Dialog>
+            </KeyboardAvoidingView>
           </Portal>
 
           <Animated.View
@@ -705,8 +789,8 @@ export function HomeDashboard() {
                   Refer & Earn
                 </Text>
                 <Text variant="bodyMedium" style={styles.referralSubtitle}>
-                  Earn 50 points when a friend links your code and places their
-                  first order.
+                  You and your friend each earn 50 points when their first order
+                  is delivered.
                 </Text>
               </View>
               <TouchableRipple
@@ -726,15 +810,26 @@ export function HomeDashboard() {
             <SectionTitle
               title="Recent Orders"
               actionLabel="View All"
-              onPressAction={() => setActiveModal("history")}
+              onPressAction={() => setActiveModal("orders")}
             />
+            <Text variant="bodySmall" style={styles.recentOrdersHint}>
+              Confirmed orders can be cancelled before delivery.
+            </Text>
             <View style={styles.transactionsList}>
-              {transactions.slice(0, 2).map((item, index) => (
-                <TransactionListItem
-                  key={item.id?.toString() ?? `transaction-${index}`}
-                  item={item}
-                />
-              ))}
+              {recentOrders.length === 0 ? (
+                <Text variant="bodyMedium" style={{ color: colors.textMuted }}>
+                  No orders yet. Tap Refill to place your first order.
+                </Text>
+              ) : (
+                recentOrders.slice(0, 2).map((item, index) => (
+                  <RecentOrderListItem
+                    key={item.id?.toString() ?? `order-${index}`}
+                    item={item}
+                    onCancel={handleCancelOrder}
+                    cancelling={cancellingOrderId === item.id}
+                  />
+                ))
+              )}
             </View>
           </Animated.View>
 
@@ -821,6 +916,14 @@ export function HomeDashboard() {
           transactions={transactions}
           onClose={() => setActiveModal("none")}
         />
+        <RecentOrdersModal
+          key="modal-orders"
+          visible={activeModal === "orders"}
+          orders={recentOrders}
+          onClose={() => setActiveModal("none")}
+          onCancelOrder={handleCancelOrder}
+          cancellingOrderId={cancellingOrderId}
+        />
         <ProfileModal
           key="modal-profile"
           visible={activeModal === "profile"}
@@ -857,6 +960,10 @@ export function HomeDashboard() {
 
 function createStyles(colors) {
   return StyleSheet.create({
+  dialogKeyboardWrap: {
+    flex: 1,
+    justifyContent: "center",
+  },
   safeArea: {
     flex: 1,
     backgroundColor: colors.background,
@@ -1032,6 +1139,11 @@ function createStyles(colors) {
     color: colors.primary,
     fontWeight: "800",
   },
+  recentOrdersHint: {
+    color: colors.textMuted,
+    marginBottom: spacing.xs,
+    marginTop: -spacing.xs,
+  },
   transactionsList: {
     gap: spacing.md,
   },
@@ -1045,7 +1157,7 @@ function createStyles(colors) {
   },
   profileDialogScroll: {
     paddingHorizontal: spacing.lg,
-    paddingBottom: spacing.md,
+    paddingBottom: spacing.xxl * 2,
     gap: spacing.sm,
   },
   profileDialogIntro: {

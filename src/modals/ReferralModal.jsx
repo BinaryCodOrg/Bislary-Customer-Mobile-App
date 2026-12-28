@@ -48,8 +48,8 @@ export function ReferralModal({
   return (
     <AppBottomSheet title="Refer and earn" visible={visible} onClose={onClose}>
       <Text variant="bodyMedium" style={styles.description}>
-        Share your code. When a friend links it and places their first order,
-        you earn 50 points. Codes must be linked before their first order.
+        Share your code. When a friend links it and their first order is delivered,
+        you each earn 50 points. Codes must be linked before their first order.
       </Text>
 
       <Surface style={styles.codeCard} elevation={0}>
@@ -102,7 +102,7 @@ export function ReferralModal({
           {asReferrer.pendingCount > 0 ? (
             <Text variant="bodySmall" style={styles.pendingHint}>
               {asReferrer.pendingCount} friend
-              {asReferrer.pendingCount > 1 ? 's' : ''} linked — waiting for first order
+              {asReferrer.pendingCount > 1 ? 's' : ''} linked — waiting for first delivery
             </Text>
           ) : null}
         </Surface>
@@ -119,8 +119,8 @@ export function ReferralModal({
           </Text>
           <Text variant="bodySmall" style={styles.referredMeta}>
             {asReferred.hasOrdered
-              ? 'Your first order completed this referral.'
-              : 'Place your first order to complete this referral for your friend.'}
+              ? 'Your first delivered order completed this referral.'
+              : 'Place and receive your first order to earn 50 referral points for you and your friend.'}
           </Text>
         </Surface>
       ) : null}
@@ -135,13 +135,13 @@ export function ReferralModal({
         <View style={styles.step}>
           <MaterialCommunityIcons name="cart-outline" size={20} color={palette.primary} />
           <Text variant="bodyMedium" style={styles.stepText}>
-            They place their first order
+            Their first order is delivered
           </Text>
         </View>
         <View style={styles.step}>
           <MaterialCommunityIcons name="gift-outline" size={20} color={palette.primary} />
           <Text variant="bodyMedium" style={styles.stepText}>
-            You receive 50 points (one time per friend)
+            You each receive 50 points (one time per friend)
           </Text>
         </View>
       </View>

@@ -8,6 +8,7 @@ import { HomeDashboard } from "../screens/HomeDashboard";
 import { LoginScreen } from "../screens/LoginScreen";
 import { OtpVerificationScreen } from "../screens/OtpVerificationScreen";
 import { SplashScreen } from "../screens/SplashScreen";
+import { orderApi } from "../services/orderApi";
 import { rewardsApi } from "../services/rewardsApi";
 import { transactionApi } from "../services/transactionApi";
 import {
@@ -20,6 +21,7 @@ import {
   loyaltyAtom,
   notificationsAtom,
   profileAtom,
+  recentOrdersAtom,
   rewardsAtom,
   transactionsAtom,
 } from "../store/atoms";
@@ -36,6 +38,7 @@ export function AppNavigator() {
   const setRewards = useSetAtom(rewardsAtom);
   const setTransactions = useSetAtom(transactionsAtom);
   const setNotifications = useSetAtom(notificationsAtom);
+  const setRecentOrders = useSetAtom(recentOrdersAtom);
 
   useEffect(() => {
     let isMounted = true;
@@ -57,13 +60,14 @@ export function AppNavigator() {
           });
 
           // 2. Fetch authenticated user data
-          const [profile, loyalty, rewards, transactions, notifications] =
+          const [profile, loyalty, rewards, transactions, notifications, orders] =
             await Promise.all([
               userApi.getProfile(),
               userApi.getLoyaltySummary(),
               rewardsApi.getRewards(),
               transactionApi.getTransactions(),
               userApi.getNotifications(),
+              orderApi.getRecentOrders(),
             ]);
 
           if (!isMounted) return;
@@ -74,6 +78,7 @@ export function AppNavigator() {
           setRewards(rewards);
           setTransactions(transactions);
           setNotifications(notifications);
+          setRecentOrders(orders);
 
           // 3. Mark as hydrated once data is loaded so Splash screen dismisses safely
           setAuth((current) => ({ ...current, isHydrated: true }));

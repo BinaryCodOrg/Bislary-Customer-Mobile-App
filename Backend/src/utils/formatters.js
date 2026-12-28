@@ -109,13 +109,15 @@ function formatNotification(notification) {
 
 function formatBottleOrder(order) {
   return {
-    // id: order._id.toString(),
+    id: order._id.toString(),
     productType: order.productType,
     quantity: order.quantity,
     address: order.addressSnapshot,
     status: order.status,
     eta: order.etaLabel,
     date: formatDate(order.createdAt),
+    canCancel: order.status === "confirmed",
+    pointsPending: order.status === "confirmed" && !order.pointsAwarded,
   };
 }
 

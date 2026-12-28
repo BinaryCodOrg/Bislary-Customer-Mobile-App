@@ -1,5 +1,12 @@
 import { useEffect, useMemo } from 'react';
-import { Modal, Pressable, StyleSheet, View } from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Modal,
+  Platform,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Animated, {
   FadeIn,
@@ -11,10 +18,17 @@ import Animated, {
 } from 'react-native-reanimated';
 import { Text } from 'react-native-paper';
 
+import { KeyboardAwareSheetScroll } from './KeyboardAwareSheetScroll';
 import { radii, shadows, spacing } from '../constants/tokens';
 import { useAppTheme } from '../theme';
 
-export function AppBottomSheet({ children, title, visible, onClose }) {
+export function AppBottomSheet({
+  children,
+  title,
+  visible,
+  onClose,
+  keyboardAware = true,
+}) {
   const insets = useSafeAreaInsets();
   const { colors, colorScheme } = useAppTheme();
   const styles = useMemo(() => createStyles(colors, colorScheme), [colors, colorScheme]);
@@ -36,6 +50,10 @@ export function AppBottomSheet({ children, title, visible, onClose }) {
       visible={visible}
       onRequestClose={onClose}
     >
+      <KeyboardAvoidingView
+        style={styles.keyboardRoot}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+      >
       <Animated.View entering={FadeIn.duration(180)} exiting={FadeOut.duration(180)} style={styles.fill}>
         <Pressable style={styles.backdrop} onPress={onClose} />
         <Animated.View
@@ -49,15 +67,23 @@ export function AppBottomSheet({ children, title, visible, onClose }) {
           <Text variant="titleMedium" style={styles.title}>
             {title}
           </Text>
-          {children}
+          {keyboardAware ? (
+            <KeyboardAwareSheetScroll>{children}</KeyboardAwareSheetScroll>
+          ) : (
+            children
+          )}
         </Animated.View>
       </Animated.View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }
 
 function createStyles(colors, colorScheme) {
   return StyleSheet.create({
+    keyboardRoot: {
+      flex: 1,
+    },
     fill: {
       flex: 1,
       justifyContent: 'flex-end',

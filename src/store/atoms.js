@@ -32,3 +32,5 @@ export const rewardsAtom = atom([]);
 export const transactionsAtom = atom([]);
 
 export const notificationsAtom = atom([]);
+
+export const recentOrdersAtom = atom([]);

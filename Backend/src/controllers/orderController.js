@@ -1,19 +1,19 @@
-const { body } = require("express-validator");
+const { body, param } = require("express-validator");
 
+const { env } = require("../config/env");
+const { CANCELLABLE_ORDER_STATUSES } = require("../constants/orders");
 const { BottleOrder } = require("../models/BottleOrder");
 const { LoyaltyWallet } = require("../models/LoyaltyWallet");
 const { asyncHandler } = require("../utils/asyncHandler");
+const { ApiError } = require("../utils/ApiError");
 const {
   formatBottleOrder,
   formatLoyalty,
   formatNotification,
   formatTransaction,
 } = require("../utils/formatters");
-const {
-  createNotification,
-  createTransaction,
-} = require("../services/activityService");
-const { rewardReferrerOnReferredUserOrder } = require("../services/referralService");
+const { createNotification } = require("../services/activityService");
+const { markOrderDelivered } = require("../services/orderFulfillmentService");
 
 const createBottleOrderValidation = [
   body("quantity")
@@ -23,10 +23,13 @@ const createBottleOrderValidation = [
   body("orderType").optional().trim(),
 ];
 
+const orderIdValidation = [
+  param("orderId").trim().notEmpty().withMessage("Order id is required"),
+];
+
 const createBottleOrderHandler = asyncHandler(async (req, res) => {
   const quantity = Number(req.body.quantity);
   const address = req.body.address || req.user.address;
-  const earnedPoints = 1 * 10;
 
   const order = await BottleOrder.create({
     userId: req.user._id,
@@ -35,38 +38,39 @@ const createBottleOrderHandler = asyncHandler(async (req, res) => {
     addressSnapshot: address,
     status: "confirmed",
     etaLabel: "Today",
-  });
-
-  const wallet = await LoyaltyWallet.findOne({ userId: req.user._id });
-  wallet.pointsBalance += earnedPoints;
-  wallet.monthlyEarned += earnedPoints;
-  await wallet.save();
-
-  const transaction = await createTransaction({
-    userId: req.user._id,
-    title: "19L Bottle Purchase",
-    type: "purchase",
-    points: earnedPoints,
-    quantity,
-    status: "earned",
+    pointsAwarded: false,
   });
 
   const notification = await createNotification({
     userId: req.user._id,
     title: "Bottle order confirmed",
-    body: `${quantity} ${req.body.orderType || "refill"} 19L bottle${quantity > 1 ? "s have" : " has"} been ordered successfully.`,
+    body: `${quantity} ${req.body.orderType || "refill"} 19L bottle${quantity > 1 ? "s have" : " has"} been ordered. Points are added when the order is delivered.`,
   });
 
-  await rewardReferrerOnReferredUserOrder(req.user._id, order._id);
-
-  res.status(201).json({
+  const response = {
     success: true,
-    message: "Bottle order created successfully.",
+    message:
+      "Bottle order created successfully. Points will be added when your order is delivered.",
     order: formatBottleOrder(order),
-    loyalty: formatLoyalty(wallet),
-    transaction: formatTransaction(transaction),
     notification: formatNotification(notification),
-  });
+  };
+
+  if (env.autoDeliverOnCreate) {
+    const delivery = await markOrderDelivered(order._id);
+    const wallet = delivery.loyalty
+      ? await LoyaltyWallet.findOne({ userId: req.user._id })
+      : null;
+
+    response.order = formatBottleOrder(delivery.order);
+    response.loyalty = wallet ? formatLoyalty(wallet) : undefined;
+    if (delivery.transaction) {
+      response.transaction = formatTransaction(delivery.transaction);
+    }
+    response.message =
+      "Bottle order placed and delivered. Points were added to your wallet.";
+  }
+
+  res.status(201).json(response);
 });
 
 const getRecentOrdersHandler = asyncHandler(async (req, res) => {
@@ -77,8 +81,63 @@ const getRecentOrdersHandler = asyncHandler(async (req, res) => {
   res.json(orders.map(formatBottleOrder));
 });
 
+const cancelOrderHandler = asyncHandler(async (req, res) => {
+  const order = await BottleOrder.findOne({
+    _id: req.params.orderId,
+    userId: req.user._id,
+  });
+
+  if (!order) {
+    throw new ApiError(404, "Order not found");
+  }
+
+  if (!CANCELLABLE_ORDER_STATUSES.includes(order.status)) {
+    throw new ApiError(
+      400,
+      "Only confirmed orders that are not yet out for delivery can be cancelled.",
+    );
+  }
+
+  order.status = "cancelled";
+  order.etaLabel = "Cancelled";
+  await order.save();
+
+  const notification = await createNotification({
+    userId: req.user._id,
+    title: "Order cancelled",
+    body: `Your ${order.productType} order was cancelled successfully.`,
+  });
+
+  res.json({
+    success: true,
+    message: "Order cancelled successfully.",
+    order: formatBottleOrder(order),
+    notification: formatNotification(notification),
+  });
+});
+
+const deliverOrderHandler = asyncHandler(async (req, res) => {
+  const delivery = await markOrderDelivered(req.params.orderId);
+  const wallet = await LoyaltyWallet.findOne({ userId: delivery.order.userId });
+
+  res.json({
+    success: true,
+    message: delivery.alreadyDelivered
+      ? "Order was already marked as delivered."
+      : "Order marked as delivered and loyalty points were awarded.",
+    order: formatBottleOrder(delivery.order),
+    loyalty: wallet ? formatLoyalty(wallet) : undefined,
+    transaction: delivery.transaction
+      ? formatTransaction(delivery.transaction)
+      : undefined,
+  });
+});
+
 module.exports = {
   createBottleOrderValidation,
+  orderIdValidation,
   createBottleOrderHandler,
   getRecentOrdersHandler,
+  cancelOrderHandler,
+  deliverOrderHandler,
 };

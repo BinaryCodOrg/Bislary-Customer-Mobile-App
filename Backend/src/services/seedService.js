@@ -120,6 +120,7 @@ async function ensureSeedData() {
       addressSnapshot: user.address,
       status: "delivered",
       etaLabel: "Delivered",
+      pointsAwarded: true,
       createdAt: new Date("2024-05-12T10:30:00"),
       updatedAt: new Date("2024-05-12T10:30:00"),
     });

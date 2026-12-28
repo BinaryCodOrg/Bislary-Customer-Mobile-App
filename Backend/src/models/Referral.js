@@ -33,6 +33,10 @@ const referralSchema = new mongoose.Schema(
       type: Number,
       default: 50,
     },
+    referredRewardPoints: {
+      type: Number,
+      default: 50,
+    },
     firstOrderAt: {
       type: Date,
       default: null,

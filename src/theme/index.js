@@ -50,8 +50,15 @@ export function useAppTheme() {
         surfaceVariant: colors.surfaceMuted,
         onSurface: colors.text,
         onSurfaceVariant: colors.textMuted,
+        onBackground: colors.text,
         outline: colors.border,
         error: colors.danger,
+        elevation: {
+          ...baseTheme.colors.elevation,
+          level1: colors.surface,
+          level2: colors.surface,
+          level3: colors.surfaceMuted,
+        },
       },
     };
 

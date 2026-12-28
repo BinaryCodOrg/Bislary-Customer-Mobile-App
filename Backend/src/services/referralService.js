@@ -1,4 +1,5 @@
 const {
+  REFERRED_FIRST_ORDER_POINTS,
   REFERRER_FIRST_ORDER_POINTS,
 } = require("../constants/referrals");
 
@@ -38,6 +39,7 @@ async function linkReferralForUser(referredUser, referralCode) {
 
   const existingOrders = await BottleOrder.countDocuments({
     userId: referredUser._id,
+    status: { $ne: "cancelled" },
   });
   if (existingOrders > 0) {
     throw new ApiError(
@@ -60,6 +62,7 @@ async function linkReferralForUser(referredUser, referralCode) {
       referralCode: referrer.referralCode,
       status: "pending",
       referrerRewardPoints: REFERRER_FIRST_ORDER_POINTS,
+      referredRewardPoints: REFERRED_FIRST_ORDER_POINTS,
     });
   } catch (error) {
     if (error?.code === 11000) {
@@ -71,19 +74,19 @@ async function linkReferralForUser(referredUser, referralCode) {
   await createNotification({
     userId: referrer._id,
     title: "Friend linked your code",
-    body: `${referredUser.phone} linked your referral code. You will earn ${REFERRER_FIRST_ORDER_POINTS} points when they place their first order.`,
+    body: `${referredUser.phone} linked your referral code. You will earn ${REFERRER_FIRST_ORDER_POINTS} points when their first order is delivered.`,
   });
 
   await createNotification({
     userId: referredUser._id,
     title: "Referral linked",
-    body: `You linked ${referrer.name || "a friend"}'s code. Place your first order to complete the referral.`,
+    body: `You linked ${referrer.name || "a friend"}'s code. You and your friend each earn ${REFERRED_FIRST_ORDER_POINTS} points when your first order is delivered.`,
   });
 
   return { referral, referrer };
 }
 
-async function rewardReferrerOnReferredUserOrder(referredUserId, orderId) {
+async function rewardReferralOnFirstOrderDelivery(referredUserId, orderId) {
   const referral = await Referral.findOne({
     referredUserId,
     status: "pending",
@@ -93,22 +96,38 @@ async function rewardReferrerOnReferredUserOrder(referredUserId, orderId) {
     return null;
   }
 
-  const orderCount = await BottleOrder.countDocuments({ userId: referredUserId });
-  if (orderCount !== 1) {
+  const deliveredCount = await BottleOrder.countDocuments({
+    userId: referredUserId,
+    status: "delivered",
+  });
+
+  if (deliveredCount !== 1) {
     return null;
   }
 
   const referrerWallet = await LoyaltyWallet.findOne({
     userId: referral.referrerUserId,
   });
-  if (!referrerWallet) {
+  const referredWallet = await LoyaltyWallet.findOne({
+    userId: referredUserId,
+  });
+
+  if (!referrerWallet || !referredWallet) {
     return null;
   }
 
-  const points = referral.referrerRewardPoints || REFERRER_FIRST_ORDER_POINTS;
-  referrerWallet.pointsBalance += points;
-  referrerWallet.monthlyEarned += points;
+  const referrerPoints =
+    referral.referrerRewardPoints || REFERRER_FIRST_ORDER_POINTS;
+  const referredPoints =
+    referral.referredRewardPoints || REFERRED_FIRST_ORDER_POINTS;
+
+  referrerWallet.pointsBalance += referrerPoints;
+  referrerWallet.monthlyEarned += referrerPoints;
   await referrerWallet.save();
+
+  referredWallet.pointsBalance += referredPoints;
+  referredWallet.monthlyEarned += referredPoints;
+  await referredWallet.save();
 
   referral.status = "rewarded";
   referral.firstOrderAt = new Date();
@@ -121,17 +140,43 @@ async function rewardReferrerOnReferredUserOrder(referredUserId, orderId) {
     userId: referral.referrerUserId,
     title: "Refer a Friend Bonus",
     type: "referral",
-    points,
+    points: referrerPoints,
     status: "earned",
   });
 
-  await createNotification({
-    userId: referral.referrerUserId,
-    title: "Referral reward earned",
-    body: `${referredUser?.phone || "Your friend"} placed their first order. ${points} points were added.`,
+  await createTransaction({
+    userId: referredUserId,
+    title: "Referral Welcome Bonus",
+    type: "referral",
+    points: referredPoints,
+    status: "earned",
   });
 
-  return { referral, points, referrerUserId: referral.referrerUserId };
+  const notifications = [];
+
+  notifications.push(
+    await createNotification({
+      userId: referral.referrerUserId,
+      title: "Referral reward earned",
+      body: `${referredUser?.phone || "Your friend"}'s first order was delivered. ${referrerPoints} points were added.`,
+    }),
+  );
+
+  notifications.push(
+    await createNotification({
+      userId: referredUserId,
+      title: "Referral reward earned",
+      body: `Your first order was delivered. ${referredPoints} referral points were added.`,
+    }),
+  );
+
+  return {
+    referral,
+    referrerPoints,
+    referredPoints,
+    referrerUserId: referral.referrerUserId,
+    notifications,
+  };
 }
 
 async function buildReferralSummaryForUser(user) {
@@ -155,6 +200,7 @@ async function buildReferralSummaryForUser(user) {
     firstOrderAt: row.firstOrderAt,
     rewardedAt: row.rewardedAt,
     referrerRewardPoints: row.referrerRewardPoints,
+    referredRewardPoints: row.referredRewardPoints,
   }));
 
   const orderedCount = referredList.filter((item) => item.hasOrdered).length;
@@ -189,6 +235,6 @@ async function buildReferralSummaryForUser(user) {
 
 module.exports = {
   linkReferralForUser,
-  rewardReferrerOnReferredUserOrder,
+  rewardReferralOnFirstOrderDelivery,
   buildReferralSummaryForUser,
 };

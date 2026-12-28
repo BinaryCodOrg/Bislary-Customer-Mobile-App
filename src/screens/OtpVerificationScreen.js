@@ -2,18 +2,20 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useSetAtom } from "jotai";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet } from "react-native";
 import {
   Button,
   HelperText,
   Surface,
   Text,
-  TextInput,
 } from "react-native-paper";
 
-import { palette, radii, shadows, spacing } from "../constants/tokens";
+import { AuthTextField } from "../components/AuthTextField";
+import { KeyboardAwareScrollScreen } from "../components/KeyboardAwareScrollScreen";
+import { radii, shadows, spacing } from "../constants/tokens";
 import { getApiErrorMessage } from "../services/apiClient";
 import { authApi } from "../services/authApi";
+import { orderApi } from "../services/orderApi";
 import { rewardsApi } from "../services/rewardsApi";
 import { transactionApi } from "../services/transactionApi";
 import {
@@ -27,13 +29,16 @@ import {
   loyaltyAtom,
   notificationsAtom,
   profileAtom,
+  recentOrdersAtom,
   rewardsAtom,
   transactionsAtom,
 } from "../store/atoms";
+import { useAppTheme } from "../theme";
 
 const SESSION_STORAGE_KEY = "water-loyalty-session";
 
 export function OtpVerificationScreen({ navigation, route }) {
+  const { colors } = useAppTheme();
   const [submitting, setSubmitting] = useState(false);
   const [requestError, setRequestError] = useState("");
   const setAuth = useSetAtom(authAtom);
@@ -42,6 +47,7 @@ export function OtpVerificationScreen({ navigation, route }) {
   const setRewards = useSetAtom(rewardsAtom);
   const setTransactions = useSetAtom(transactionsAtom);
   const setNotifications = useSetAtom(notificationsAtom);
+  const setRecentOrders = useSetAtom(recentOrdersAtom);
   const {
     control,
     handleSubmit,
@@ -72,13 +78,14 @@ export function OtpVerificationScreen({ navigation, route }) {
         }),
       );
 
-      const [freshProfile, loyalty, rewards, transactions, notifications] =
+      const [freshProfile, loyalty, rewards, transactions, notifications, orders] =
         await Promise.all([
           userApi.getProfile(),
           userApi.getLoyaltySummary(),
           rewardsApi.getRewards(),
           transactionApi.getTransactions(),
           userApi.getNotifications(),
+          orderApi.getRecentOrders(),
         ]);
 
       const cachedDeliveryProfile = await loadDeliveryProfileCache();
@@ -102,11 +109,7 @@ export function OtpVerificationScreen({ navigation, route }) {
       setRewards(rewards);
       setTransactions(transactions);
       setNotifications(notifications);
-
-      // navigation.reset({
-      //   index: 0,
-      //   routes: [{ name: "Dashboard" }],
-      // });
+      setRecentOrders(orders);
     } catch (error) {
       const fallbackMessage =
         "Unable to verify OTP. Check backend connectivity and try again.";
@@ -118,12 +121,15 @@ export function OtpVerificationScreen({ navigation, route }) {
   });
 
   return (
-    <View style={styles.container}>
-      <Surface style={styles.card} elevation={0}>
-        <Text variant="headlineSmall" style={styles.title}>
+    <KeyboardAwareScrollScreen
+      style={{ backgroundColor: colors.background }}
+      contentContainerStyle={styles.scrollContent}
+    >
+      <Surface style={[styles.card, { backgroundColor: colors.surface }]} elevation={0}>
+        <Text variant="headlineSmall" style={[styles.title, { color: colors.text }]}>
           Verify OTP
         </Text>
-        <Text variant="bodyLarge" style={styles.subtitle}>
+        <Text variant="bodyLarge" style={[styles.subtitle, { color: colors.textMuted }]}>
           Enter the 4-digit code sent to {route.params.email}
         </Text>
 
@@ -138,8 +144,7 @@ export function OtpVerificationScreen({ navigation, route }) {
             },
           }}
           render={({ field: { onChange, value } }) => (
-            <TextInput
-              mode="outlined"
+            <AuthTextField
               label="OTP"
               value={value}
               onChangeText={onChange}
@@ -160,7 +165,7 @@ export function OtpVerificationScreen({ navigation, route }) {
           mode="contained"
           onPress={completeLogin}
           loading={submitting}
-          style={styles.primaryButton}
+          style={[styles.primaryButton, { backgroundColor: colors.primary }]}
           contentStyle={styles.buttonContent}
         >
           Continue
@@ -169,45 +174,36 @@ export function OtpVerificationScreen({ navigation, route }) {
         <Button
           mode="text"
           onPress={() => navigation.goBack()}
-          textColor={palette.primary}
+          textColor={colors.primary}
         >
           Edit email address
         </Button>
       </Surface>
-    </View>
+    </KeyboardAwareScrollScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    backgroundColor: "#F7F8FD",
+  scrollContent: {
     justifyContent: "center",
-    paddingHorizontal: spacing.xl,
   },
   card: {
-    backgroundColor: "#FFFFFF",
     borderRadius: radii.lg,
     padding: spacing.xl,
     gap: spacing.sm,
     ...shadows.card,
   },
   title: {
-    color: palette.text,
     fontWeight: "800",
   },
   subtitle: {
-    color: palette.textMuted,
     lineHeight: 24,
     marginBottom: spacing.sm,
   },
-  input: {
-    backgroundColor: palette.surface,
-  },
+  input: {},
   primaryButton: {
     marginTop: spacing.sm,
     borderRadius: radii.md,
-    backgroundColor: palette.primary,
   },
   buttonContent: {
     minHeight: 52,

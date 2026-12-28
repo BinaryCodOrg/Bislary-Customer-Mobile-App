@@ -1,0 +1,9 @@
+const POINTS_PER_BOTTLE = 10;
+const CANCELLABLE_ORDER_STATUSES = ["confirmed"];
+const ACTIVE_ORDER_STATUSES = ["confirmed"];
+
+module.exports = {
+  POINTS_PER_BOTTLE,
+  CANCELLABLE_ORDER_STATUSES,
+  ACTIVE_ORDER_STATUSES,
+};

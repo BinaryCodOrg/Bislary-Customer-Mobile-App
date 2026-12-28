@@ -1,6 +1,9 @@
 const { body } = require("express-validator");
 
-const { REFERRER_FIRST_ORDER_POINTS } = require("../constants/referrals");
+const {
+  REFERRED_FIRST_ORDER_POINTS,
+  REFERRER_FIRST_ORDER_POINTS,
+} = require("../constants/referrals");
 const { asyncHandler } = require("../utils/asyncHandler");
 const {
   buildReferralSummaryForUser,
@@ -24,7 +27,7 @@ const applyReferralHandler = asyncHandler(async (req, res) => {
 
   res.json({
     success: true,
-    message: `Referral linked. ${referrer.name || "Your friend"} will earn ${REFERRER_FIRST_ORDER_POINTS} points when you place your first order.`,
+    message: `Referral linked. You and ${referrer.name || "your friend"} each earn ${REFERRED_FIRST_ORDER_POINTS} points when your first order is delivered.`,
     referral: {
       id: referral._id.toString(),
       referralCode: referral.referralCode,
