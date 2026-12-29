@@ -55,6 +55,7 @@ import { ReferralModal } from "../modals/ReferralModal";
 import { RewardsModal } from "../modals/RewardsModal";
 import { RecentOrdersModal } from "../modals/RecentOrdersModal";
 import { TransactionHistoryModal } from "../modals/TransactionHistoryModal";
+import { formatRs, pricingApi } from "../services/pricingApi";
 import { orderApi } from "../services/orderApi";
 import { referralApi } from "../services/referralApi";
 import { rewardsApi } from "../services/rewardsApi";
@@ -115,6 +116,10 @@ export function HomeDashboard() {
     longitude: profile?.longitude ?? null,
   });
   const [profileFormError, setProfileFormError] = useState("");
+  const [shopPricing, setShopPricing] = useState({
+    refillRs: 100,
+    newBottleRs: 800,
+  });
 
   const unreadCount = useMemo(
     () => notifications.filter((item) => !item.read).length,
@@ -175,8 +180,16 @@ export function HomeDashboard() {
         }
       };
 
+      const refreshPricing = async () => {
+        const pricing = await pricingApi.getShopPricing();
+        if (active) {
+          setShopPricing(pricing);
+        }
+      };
+
       refreshProfile();
       refreshOrders();
+      refreshPricing();
 
       return () => {
         active = false;
@@ -569,6 +582,10 @@ export function HomeDashboard() {
                   <Text variant="headlineSmall" style={styles.orderTitle}>
                     19L Bottle Refill
                   </Text>
+                  <Text variant="titleSmall" style={styles.orderPrice}>
+                    {formatRs(shopPricing.refillRs)}{" "}
+                    <Text style={styles.orderPriceUnit}>per bottle</Text>
+                  </Text>
 
                   <Text variant="bodyMedium" style={styles.orderMeta}>
                     {profile.address} •
@@ -636,7 +653,7 @@ export function HomeDashboard() {
                       REFILL NOW
                     </Text>
                     <Text variant="bodySmall" style={styles.refillSubtitle}>
-                      One click refill
+                      {formatRs(shopPricing.refillRs * quantity)} · one click
                     </Text>
                   </View>
                 </Surface>
@@ -888,6 +905,7 @@ export function HomeDashboard() {
           key="modal-new-bottle"
           visible={activeModal === "newBottleOrder"}
           quantity={quantity}
+          unitPriceRs={shopPricing.newBottleRs}
           onDecrease={decrementQuantity}
           onIncrease={incrementQuantity}
           onClose={() => setActiveModal("none")}
@@ -1053,6 +1071,16 @@ function createStyles(colors) {
   orderTitle: {
     color: colors.text,
     fontWeight: "800",
+  },
+  orderPrice: {
+    color: colors.primary,
+    fontWeight: "800",
+    marginTop: 4,
+  },
+  orderPriceUnit: {
+    color: colors.textMuted,
+    fontWeight: "600",
+    fontSize: 12,
   },
   orderMeta: {
     color: colors.textMuted,

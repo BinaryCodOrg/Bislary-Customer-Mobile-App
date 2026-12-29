@@ -5,13 +5,14 @@ const {
 } = require("../constants/pricing");
 const { formatRelativeTime } = require("./formatters");
 
-function orderRevenueRs(order) {
-  const unit =
-    order.orderType === "new" ? NEW_BOTTLE_PRICE_RS : REFILL_PRICE_RS;
+function orderRevenueRs(order, pricing) {
+  const refillRs = pricing?.refillRs ?? REFILL_PRICE_RS;
+  const newBottleRs = pricing?.newBottleRs ?? NEW_BOTTLE_PRICE_RS;
+  const unit = order.orderType === "new" ? newBottleRs : refillRs;
   return unit * order.quantity;
 }
 
-function formatAdminOrder(order, user) {
+function formatAdminOrder(order, user, pricing) {
   const createdAt = order.createdAt || new Date();
   return {
     id: order._id.toString(),
@@ -25,7 +26,7 @@ function formatAdminOrder(order, user) {
     status: ADMIN_STATUS_MAP[order.status] || order.status,
     rawStatus: order.status,
     eta: order.etaLabel,
-    revenueRs: orderRevenueRs(order),
+    revenueRs: orderRevenueRs(order, pricing),
     ageLabel: formatRelativeTime(createdAt),
     createdAt,
     pointsAwarded: Boolean(order.pointsAwarded),

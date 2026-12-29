@@ -418,6 +418,51 @@ body:has(.admin-dashboard-loading) {
   white-space: nowrap;
 }
 
+.admin-pricing-page {
+  max-width: 640px;
+  min-width: 0;
+}
+
+.shop-pricing-updated {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 0 0 12px;
+}
+
+.shop-pricing-hint {
+  color: var(--muted);
+  font-size: 13px;
+  margin: 0 0 16px;
+  line-height: 1.45;
+}
+
+.shop-pricing-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.shop-pricing-field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text);
+  font-weight: 600;
+}
+
+.shop-pricing-field small {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+@media (max-width: 768px) {
+  .shop-pricing-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .today-mid,
 .today-bottom {
   display: grid;

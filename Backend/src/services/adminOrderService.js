@@ -1,5 +1,4 @@
 const { CUSTOMER_STATUS_FROM_ADMIN } = require("../constants/orders");
-const { NEW_BOTTLE_PRICE_RS, REFILL_PRICE_RS } = require("../constants/pricing");
 const { BottleOrder } = require("../models/BottleOrder");
 const { User } = require("../models/User");
 const { ApiError } = require("../utils/ApiError");
@@ -8,6 +7,7 @@ const { createNotification } = require("./activityService");
 const { publishAdminEvent } = require("./adminEventBus");
 const { listShopExpenses, sumTodayExpenses } = require("./adminShopService");
 const { markOrderDelivered } = require("./orderFulfillmentService");
+const { getShopPricing } = require("./pricingService");
 
 const ETA_BY_STATUS = {
   confirmed: "Pending",
@@ -40,14 +40,16 @@ async function updateOrderStatusByAdmin(orderId, adminStatus) {
     throw new ApiError(400, "Cancelled orders cannot be updated.");
   }
 
+  const pricing = await getShopPricing();
+
   if (mapped === "delivered") {
     if (order.status === "delivered") {
-      return formatAdminOrder(order, user);
+      return formatAdminOrder(order, user, pricing);
     }
 
     const delivery = await markOrderDelivered(order._id);
     const refreshed = await BottleOrder.findById(order._id);
-    const formatted = formatAdminOrder(refreshed, user);
+    const formatted = formatAdminOrder(refreshed, user, pricing);
 
     publishAdminEvent("order.updated", formatted);
     return formatted;
@@ -77,12 +79,13 @@ async function updateOrderStatusByAdmin(orderId, adminStatus) {
     });
   }
 
-  const formatted = formatAdminOrder(order, user);
+  const formatted = formatAdminOrder(order, user, pricing);
   publishAdminEvent("order.updated", formatted);
   return formatted;
 }
 
 async function listAdminOrders({ status, limit = 50 } = {}) {
+  const pricing = await getShopPricing();
   const query = {};
   if (status && status !== "all") {
     if (status === "pending") {
@@ -101,7 +104,7 @@ async function listAdminOrders({ status, limit = 50 } = {}) {
   const userMap = new Map(users.map((u) => [u._id.toString(), u]));
 
   return orders.map((order) =>
-    formatAdminOrder(order, userMap.get(order.userId.toString())),
+    formatAdminOrder(order, userMap.get(order.userId.toString()), pricing),
   );
 }
 
@@ -112,6 +115,7 @@ function startOfDay(date) {
 }
 
 async function getDashboardSummary() {
+  const pricing = await getShopPricing();
   const now = new Date();
   const todayStart = startOfDay(now);
   const yesterdayStart = new Date(todayStart);
@@ -130,9 +134,9 @@ async function getDashboardSummary() {
     if (order.status === "cancelled") {
       continue;
     }
-    const revenue =
-      (order.orderType === "new" ? NEW_BOTTLE_PRICE_RS : REFILL_PRICE_RS) *
-      order.quantity;
+    const unit =
+      order.orderType === "new" ? pricing.newBottleRs : pricing.refillRs;
+    const revenue = unit * order.quantity;
     const createdAt = order.createdAt;
 
     if (createdAt >= todayStart) {
@@ -218,14 +222,16 @@ async function getDashboardSummary() {
       newBottles,
     },
     pricing: {
-      refillRs: REFILL_PRICE_RS,
-      newBottleRs: NEW_BOTTLE_PRICE_RS,
+      refillRs: pricing.refillRs,
+      newBottleRs: pricing.newBottleRs,
+      updatedAt: pricing.updatedAt,
     },
   };
 }
 
-function notifyOrderCreated(order, user) {
-  const formatted = formatAdminOrder(order, user);
+async function notifyOrderCreated(order, user) {
+  const pricing = await getShopPricing();
+  const formatted = formatAdminOrder(order, user, pricing);
   publishAdminEvent("order.created", formatted);
   return formatted;
 }

@@ -5,18 +5,19 @@ import {
   SearchOutlined,
   ShoppingCartOutlined,
   ShoppingOutlined,
+  TagsOutlined,
   UserOutlined,
-  WalletOutlined,
 } from "@ant-design/icons";
 import { Spin, message } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Navigate, useLocation, useNavigate } from "react-router-dom";
 
 import { LogoMark } from "./BrandLogo";
 import DeliveryOrderModal from "./DeliveryOrderModal";
 import { adminApi, clearAdminSession, getAdminSession } from "./adminApi";
 import BottlesChart from "./components/BottlesChart";
 import DeliveryStatusControl from "./components/DeliveryStatusControl";
+import ShopPricingPanel from "./components/ShopPricingPanel";
 import { productByKind, saleKind, vendor } from "./branding/vendor";
 import { buildBottleSeries, chartRangeCopy, isToday } from "./utils/chartSeries";
 import {
@@ -43,6 +44,8 @@ function adminInitials(admin) {
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const isPricingView = location.pathname.includes("/pricing");
   const session = getAdminSession();
   const [loading, setLoading] = useState(true);
   const [dashboard, setDashboard] = useState(null);
@@ -266,19 +269,32 @@ export default function AdminDashboard() {
           <LogoMark className="rail-logo-img" />
         </button>
         <nav className="rail-nav">
-          <button type="button" className="rail-link active" title="Today">
+          <button
+            type="button"
+            className={`rail-link${!isPricingView ? " active" : ""}`}
+            title="Today"
+            onClick={() => navigate("/dashboard")}
+          >
             <ShoppingOutlined />
           </button>
           <button
             type="button"
             className="rail-link"
             title="New order"
-            onClick={() => setComposer({ mode: "order" })}
+            onClick={() => {
+              navigate("/dashboard");
+              setComposer({ mode: "order" });
+            }}
           >
             <ShoppingCartOutlined />
           </button>
-          <button type="button" className="rail-link" title="Accounts">
-            <WalletOutlined />
+          <button
+            type="button"
+            className={`rail-link${isPricingView ? " active" : ""}`}
+            title="Shop pricing"
+            onClick={() => navigate("/dashboard/pricing")}
+          >
+            <TagsOutlined />
           </button>
         </nav>
         <div className="rail-spacer" />
@@ -291,6 +307,27 @@ export default function AdminDashboard() {
       </aside>
 
       <main className="admin-main">
+        {isPricingView ? (
+          <div className="admin-pricing-page">
+            <header className="today-head">
+              <div>
+                <p className="kicker">{kicker}</p>
+                <h1 className="today-title">
+                  {vendor.name} <span>Pricing</span>
+                </h1>
+              </div>
+            </header>
+            <ShopPricingPanel
+              onUpdated={(pricing) => {
+                setDashboard((current) =>
+                  current ? { ...current, pricing: { ...current.pricing, ...pricing } } : current,
+                );
+                loadAll();
+              }}
+            />
+          </div>
+        ) : (
+          <>
         <header className="today-head">
           <div>
             <p className="kicker">{kicker}</p>
@@ -559,6 +596,8 @@ export default function AdminDashboard() {
             ))}
           </article>
         </section>
+          </>
+        )}
       </main>
 
       {composer && (

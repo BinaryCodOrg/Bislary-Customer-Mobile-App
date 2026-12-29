@@ -20,6 +20,10 @@ const {
   createWalkInShopSale,
   listShopExpenses,
 } = require("../services/adminShopService");
+const {
+  getShopPricing,
+  updateShopPricing,
+} = require("../services/pricingService");
 const { ApiError } = require("../utils/ApiError");
 
 const superAdminRegisterValidation = [
@@ -66,6 +70,15 @@ const counterOrderValidation = [
   body("address").trim().notEmpty().withMessage("House no. or address is required"),
   body("quantity").optional().isInt({ min: 1, max: 50 }),
   body("orderType").optional().isIn(["refill", "new"]),
+];
+
+const updatePricingValidation = [
+  body("refillRs")
+    .isFloat({ min: 1, max: 1000000 })
+    .withMessage("Invalid refill price"),
+  body("newBottleRs")
+    .isFloat({ min: 1, max: 1000000 })
+    .withMessage("Invalid new bottle price"),
 ];
 
 /** Backend-only: create SuperAdmin in AdminTable (not used by WebAdminPortal UI). */
@@ -162,6 +175,24 @@ const counterOrderHandler = asyncHandler(async (req, res) => {
   res.status(201).json({ success: true, order });
 });
 
+const getPricingHandler = asyncHandler(async (req, res) => {
+  const pricing = await getShopPricing();
+  res.json({ success: true, pricing });
+});
+
+const updatePricingHandler = asyncHandler(async (req, res) => {
+  const pricing = await updateShopPricing({
+    refillRs: req.body.refillRs,
+    newBottleRs: req.body.newBottleRs,
+    adminId: req.admin._id,
+  });
+  res.json({
+    success: true,
+    message: "Shop prices updated.",
+    pricing,
+  });
+});
+
 const listExpensesHandler = asyncHandler(async (req, res) => {
   const expenses = await listShopExpenses({
     day: req.query.today === "1" ? new Date() : undefined,
@@ -221,5 +252,8 @@ module.exports = {
   counterOrderHandler,
   listExpensesHandler,
   addExpenseHandler,
+  updatePricingValidation,
+  getPricingHandler,
+  updatePricingHandler,
   streamEventsHandler,
 };

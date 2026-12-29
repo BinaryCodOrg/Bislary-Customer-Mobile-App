@@ -1,10 +1,10 @@
-const { NEW_BOTTLE_PRICE_RS, REFILL_PRICE_RS } = require("../constants/pricing");
 const { BottleOrder } = require("../models/BottleOrder");
 const { ShopExpense } = require("../models/ShopExpense");
 const { ApiError } = require("../utils/ApiError");
 const { formatAdminOrder } = require("../utils/adminFormatters");
 const { publishAdminEvent } = require("./adminEventBus");
 const { ensureUser } = require("./userProvisionService");
+const { getShopPricing } = require("./pricingService");
 
 const WALK_IN_PHONE = "+920000000001";
 const WALK_IN_EMAIL = "walk-in-shop@hydralink.local";
@@ -35,7 +35,8 @@ async function createWalkInShopSale({ kind, quantity = 1 }) {
     pointsAwarded: true,
   });
 
-  const formatted = formatAdminOrder(order, user);
+  const pricing = await getShopPricing();
+  const formatted = formatAdminOrder(order, user, pricing);
   publishAdminEvent("order.created", formatted);
   return formatted;
 }
@@ -112,7 +113,8 @@ async function createCounterOrder({ address, quantity = 1, orderType = "refill" 
     etaLabel: "Pending",
   });
 
-  const formatted = formatAdminOrder(order, user);
+  const pricing = await getShopPricing();
+  const formatted = formatAdminOrder(order, user, pricing);
   publishAdminEvent("order.created", formatted);
   return formatted;
 }

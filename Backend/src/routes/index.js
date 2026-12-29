@@ -8,11 +8,13 @@ const { notificationRouter } = require("./notificationRoutes");
 const { orderRouter } = require("./orderRoutes");
 const { referralRouter } = require("./referralRoutes");
 const { rewardRouter } = require("./rewardRoutes");
+const { pricingRouter } = require("./pricingRoutes");
 const { userRouter } = require("./userRoutes");
 
 const apiRouter = express.Router();
 
 apiRouter.use("/auth", authRouter);
+apiRouter.use("/pricing", pricingRouter);
 apiRouter.use("/admin", adminRouter);
 apiRouter.use(authMiddleware);
 apiRouter.use("/users", userRouter);

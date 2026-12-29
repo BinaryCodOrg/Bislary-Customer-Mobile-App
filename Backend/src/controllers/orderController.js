@@ -47,7 +47,7 @@ const createBottleOrderHandler = asyncHandler(async (req, res) => {
     pointsAwarded: false,
   });
 
-  notifyOrderCreated(order, req.user);
+  await notifyOrderCreated(order, req.user);
 
   const notification = await createNotification({
     userId: req.user._id,

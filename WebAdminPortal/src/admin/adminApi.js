@@ -32,6 +32,14 @@ export const adminApi = {
     const { data } = await client.get("/admin/dashboard");
     return data;
   },
+  async getShopPricing() {
+    const { data } = await client.get("/admin/pricing");
+    return data.pricing;
+  },
+  async updateShopPricing(payload) {
+    const { data } = await client.patch("/admin/pricing", payload);
+    return data;
+  },
   async getOrders(status = "all", limit = 300) {
     const { data } = await client.get("/admin/orders", { params: { status, limit } });
     return data;

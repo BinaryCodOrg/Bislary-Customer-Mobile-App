@@ -8,12 +8,15 @@ import { palette, radii, spacing } from "../constants/tokens";
 export function NewBottleOrderModal({
   visible,
   quantity,
+  unitPriceRs = 800,
   onDecrease,
   onIncrease,
   onClose,
   onConfirm,
   loading = false,
 }) {
+  const formatRs = (value) => `Rs ${Number(value || 0).toLocaleString("en-PK")}`;
+  const lineTotal = Number(unitPriceRs) * (Number(quantity) || 1);
   return (
     <AppBottomSheet
       title="Order a new 19L bottle"
@@ -30,6 +33,9 @@ export function NewBottleOrderModal({
         <View style={styles.heroText}>
           <Text variant="titleLarge" style={styles.title}>
             19L Bottle
+          </Text>
+          <Text variant="titleMedium" style={styles.priceLine}>
+            {formatRs(unitPriceRs)} <Text style={styles.priceEach}>each</Text>
           </Text>
           <Text variant="bodyMedium" style={styles.subtitle}>
             Place a fresh bottle order for your home delivery address with one
@@ -101,7 +107,7 @@ export function NewBottleOrderModal({
       </View>
 
       <Button mode="contained" onPress={onConfirm} loading={loading} disabled={loading}>
-        Confirm order
+        Confirm order · {formatRs(lineTotal)}
       </Button>
     </AppBottomSheet>
   );
@@ -135,6 +141,16 @@ const styles = StyleSheet.create({
   title: {
     color: palette.text,
     fontWeight: "800",
+  },
+  priceLine: {
+    color: palette.primary,
+    fontWeight: "800",
+    marginTop: 2,
+  },
+  priceEach: {
+    color: palette.textMuted,
+    fontWeight: "600",
+    fontSize: 13,
   },
   subtitle: {
     color: palette.textMuted,

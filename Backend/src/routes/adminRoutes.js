@@ -19,6 +19,9 @@ const {
   expenseValidation,
   counterOrderHandler,
   counterOrderValidation,
+  getPricingHandler,
+  updatePricingHandler,
+  updatePricingValidation,
 } = require("../controllers/adminController");
 const { adminJwtAuth } = require("../middlewares/adminJwtAuth");
 const { adminStreamAuth } = require("../middlewares/adminStreamAuth");
@@ -66,6 +69,13 @@ adminRouter.post(
 );
 adminRouter.get("/expenses", listExpensesHandler);
 adminRouter.post("/expenses", expenseValidation, validateRequest, addExpenseHandler);
+adminRouter.get("/pricing", getPricingHandler);
+adminRouter.patch(
+  "/pricing",
+  updatePricingValidation,
+  validateRequest,
+  updatePricingHandler,
+);
 
 module.exports = {
   adminRouter,
