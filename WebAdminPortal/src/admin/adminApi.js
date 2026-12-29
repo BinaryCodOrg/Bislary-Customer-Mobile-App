@@ -32,8 +32,31 @@ export const adminApi = {
     const { data } = await client.get("/admin/dashboard");
     return data;
   },
-  async getOrders(status = "all") {
-    const { data } = await client.get("/admin/orders", { params: { status } });
+  async getOrders(status = "all", limit = 300) {
+    const { data } = await client.get("/admin/orders", { params: { status, limit } });
+    return data;
+  },
+  async recordShopSale(kind, quantity = 1) {
+    const { data } = await client.post("/admin/shop-sales", { kind, quantity });
+    return data;
+  },
+  async createCounterOrder(payload) {
+    const { data } = await client.post("/admin/orders/counter", payload);
+    return data;
+  },
+  async getExpensesToday() {
+    try {
+      const { data } = await client.get("/admin/expenses", { params: { today: "1" } });
+      return Array.isArray(data) ? data : [];
+    } catch (error) {
+      if (error.response?.status === 404) {
+        return [];
+      }
+      throw error;
+    }
+  },
+  async addExpense(name, amount) {
+    const { data } = await client.post("/admin/expenses", { name, amount });
     return data;
   },
   async updateOrderStatus(orderId, status) {

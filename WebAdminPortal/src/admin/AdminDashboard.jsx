@@ -1,47 +1,62 @@
 import {
-  BellOutlined,
-  HomeOutlined,
+  ClockCircleOutlined,
   LogoutOutlined,
   PlusOutlined,
-  SettingOutlined,
+  SearchOutlined,
   ShoppingCartOutlined,
+  ShoppingOutlined,
+  UserOutlined,
   WalletOutlined,
 } from "@ant-design/icons";
-import { Alert, Button, Input, Select, Spin, Tag, Typography, message } from "antd";
+import { Spin, message } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 
 import { LogoMark } from "./BrandLogo";
+import DeliveryOrderModal from "./DeliveryOrderModal";
 import { adminApi, clearAdminSession, getAdminSession } from "./adminApi";
+import BottlesChart from "./components/BottlesChart";
+import DeliveryStatusControl from "./components/DeliveryStatusControl";
+import { productByKind, saleKind, vendor } from "./branding/vendor";
+import { buildBottleSeries, chartRangeCopy, isToday } from "./utils/chartSeries";
+import {
+  deliveryHouseLabel,
+  formatSaleTime,
+  isWalkInOrder,
+  orderMatchesSearch,
+  saleTitle,
+} from "./utils/orderDisplay";
 import "./AdminDashboard.css";
 
-const { Text, Title } = Typography;
-
-const STATUS_OPTIONS = [
-  { value: "pending", label: "Pending" },
-  { value: "in_transit", label: "In transit" },
-  { value: "delivered", label: "Complete" },
-  { value: "cancelled", label: "Cancelled" },
-];
-
-const STATUS_COLORS = {
-  pending: "orange",
-  in_transit: "blue",
-  delivered: "green",
-  cancelled: "red",
-};
+const CHART_RANGES = ["7D", "30D", "12M"];
 
 function formatRs(value) {
   return `Rs ${Number(value || 0).toLocaleString("en-PK")}`;
 }
 
+function adminInitials(admin) {
+  const source = admin?.name || admin?.email || "A";
+  const parts = source.trim().split(/\s+/);
+  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
+  return source.slice(0, 2).toUpperCase();
+}
+
 export default function AdminDashboard() {
   const navigate = useNavigate();
+  const session = getAdminSession();
   const [loading, setLoading] = useState(true);
   const [dashboard, setDashboard] = useState(null);
   const [orders, setOrders] = useState([]);
+  const [expenses, setExpenses] = useState([]);
   const [search, setSearch] = useState("");
+  const [chartRange, setChartRange] = useState("7D");
   const [updatingId, setUpdatingId] = useState(null);
+  const [busyProduct, setBusyProduct] = useState("");
+  const [composer, setComposer] = useState(null);
+  const [savingOrder, setSavingOrder] = useState(false);
+  const [addingExpense, setAddingExpense] = useState(false);
+  const [expenseName, setExpenseName] = useState("");
+  const [expenseAmount, setExpenseAmount] = useState("");
 
   const loadAll = useCallback(async () => {
     try {
@@ -51,6 +66,7 @@ export default function AdminDashboard() {
       ]);
       setDashboard(summary);
       setOrders(orderRows);
+      setExpenses(Array.isArray(summary?.todayExpenses) ? summary.todayExpenses : []);
     } catch (error) {
       message.error(error.response?.data?.message || "Failed to load dashboard");
       if (error.response?.status === 401) {
@@ -67,6 +83,17 @@ export default function AdminDashboard() {
   }, [loadAll]);
 
   useEffect(() => {
+    const onKey = (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        document.getElementById("today-search")?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  useEffect(() => {
     const closeStream = adminApi.openEventStream((event) => {
       if (event.type === "order.created") {
         setOrders((current) => {
@@ -75,7 +102,7 @@ export default function AdminDashboard() {
           return [event.payload, ...current];
         });
         loadAll();
-        message.info("New mobile order received");
+        message.info("New order received");
       }
       if (event.type === "order.updated") {
         setOrders((current) =>
@@ -87,20 +114,108 @@ export default function AdminDashboard() {
     return closeStream;
   }, [loadAll]);
 
-  const filteredOrders = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return orders;
-    return orders.filter(
-      (order) =>
-        order.address?.toLowerCase().includes(q) ||
-        order.customerName?.toLowerCase().includes(q) ||
-        order.customerPhone?.toLowerCase().includes(q),
-    );
-  }, [orders, search]);
-
-  const deliveryRows = filteredOrders.filter((o) =>
-    ["pending", "in_transit"].includes(o.status),
+  const activeOrders = useMemo(
+    () => orders.filter((order) => order.status !== "cancelled"),
+    [orders],
   );
+
+  const chartSeries = useMemo(
+    () => buildBottleSeries(activeOrders, chartRange),
+    [activeOrders, chartRange],
+  );
+  const seriesTotal = chartSeries.reduce((sum, point) => sum + point.value, 0);
+
+  const todayOrders = useMemo(
+    () => activeOrders.filter((order) => isToday(order.createdAt)),
+    [activeOrders],
+  );
+
+  const refillCount = todayOrders
+    .filter((order) => saleKind(order) === "refill")
+    .reduce((sum, order) => sum + (Number(order.quantity) || 0), 0);
+  const bottleCount = todayOrders
+    .filter((order) => saleKind(order) === "new-bottle")
+    .reduce((sum, order) => sum + (Number(order.quantity) || 0), 0);
+  const mixTotal = refillCount + bottleCount;
+  const refillShare = mixTotal ? Math.round((refillCount / mixTotal) * 100) : dashboard?.salesMix?.refillPct ?? 0;
+
+  const liveSales = useMemo(
+    () =>
+      todayOrders
+        .filter((order) => orderMatchesSearch(order, search))
+        .slice(0, 6),
+    [todayOrders, search],
+  );
+
+  const deliveries = useMemo(
+    () =>
+      activeOrders
+        .filter((order) => ["pending", "in_transit"].includes(order.status))
+        .filter((order) => orderMatchesSearch(order, search))
+        .slice(0, 12),
+    [activeOrders, search],
+  );
+
+  const deliveredInView = deliveries.filter((order) => order.status === "delivered").length;
+
+  const todayExpenses = useMemo(
+    () =>
+      expenses.filter((item) => {
+        if (!isToday(item.createdAt)) return false;
+        if (!search.trim()) return true;
+        return String(item.name || "").toLowerCase().includes(search.trim().toLowerCase());
+      }),
+    [expenses, search],
+  );
+
+  const maxExpense = Math.max(...todayExpenses.map((item) => Number(item.amount) || 0), 1);
+  const expenseTotal = dashboard?.todayExpensesRs ?? 0;
+  const revenueDelta = dashboard?.revenueDeltaPct ?? 0;
+
+  const recordSale = async (kind) => {
+    setBusyProduct(kind);
+    try {
+      const result = await adminApi.recordShopSale(kind, 1);
+      setOrders((current) => [result.order, ...current]);
+      await loadAll();
+      message.success(`${kind === "new" ? "New bottle" : "Refill"} sale saved`);
+    } catch (error) {
+      message.error(error.response?.data?.message || "Could not save sale");
+    } finally {
+      setBusyProduct("");
+    }
+  };
+
+  const saveComposer = async (values) => {
+    setSavingOrder(true);
+    try {
+      const result = await adminApi.createCounterOrder(values);
+      setOrders((current) => [result.order, ...current]);
+      await loadAll();
+      message.success("Order saved");
+      setComposer(null);
+    } catch (error) {
+      message.error(error.response?.data?.message || "Could not save order");
+    } finally {
+      setSavingOrder(false);
+    }
+  };
+
+  const saveExpense = async () => {
+    const amount = Number(expenseAmount);
+    if (!expenseName.trim() || !amount) return;
+    try {
+      const result = await adminApi.addExpense(expenseName.trim(), amount);
+      setExpenses((prev) => [result.expense, ...prev]);
+      setExpenseName("");
+      setExpenseAmount("");
+      setAddingExpense(false);
+      await loadAll();
+      message.success("Expense added");
+    } catch (error) {
+      message.error(error.response?.data?.message || "Could not save expense");
+    }
+  };
 
   const onStatusChange = async (orderId, status) => {
     setUpdatingId(orderId);
@@ -127,7 +242,7 @@ export default function AdminDashboard() {
     navigate("/login", { replace: true });
   };
 
-  if (!getAdminSession()?.token) {
+  if (!session?.token) {
     return <Navigate to="/login" replace />;
   }
 
@@ -139,215 +254,322 @@ export default function AdminDashboard() {
     );
   }
 
-  const maxBottles = Math.max(
-    ...(dashboard?.bottlesSoldSeries?.map((d) => d.bottles) || [1]),
-    1,
-  );
-
-  const revenueDelta = dashboard?.revenueDeltaPct ?? 0;
+  const now = new Date();
+  const kicker = `${now.toLocaleDateString("en-US", { weekday: "short" }).toUpperCase()} · ${now.getDate()} ${now
+    .toLocaleDateString("en-US", { month: "short" })
+    .toUpperCase()}`;
 
   return (
     <div className="admin-shell">
-      <aside className="admin-sidebar">
-        <LogoMark className="admin-sidebar-logo" />
-        <button type="button" className="admin-side-btn active" title="Dashboard">
-          <HomeOutlined />
+      <aside className="app-rail" aria-label="Main navigation">
+        <button type="button" className="rail-logo" aria-label={vendor.name}>
+          <LogoMark className="rail-logo-img" />
         </button>
-        <button type="button" className="admin-side-btn" title="Orders">
-          <ShoppingCartOutlined />
-        </button>
-        <button type="button" className="admin-side-btn" title="Wallet">
-          <WalletOutlined />
-        </button>
-        <div className="admin-side-spacer" />
-        <button type="button" className="admin-side-btn" title="Settings">
-          <SettingOutlined />
-        </button>
-        <button type="button" className="admin-side-btn" onClick={logout} title="Logout">
+        <nav className="rail-nav">
+          <button type="button" className="rail-link active" title="Today">
+            <ShoppingOutlined />
+          </button>
+          <button
+            type="button"
+            className="rail-link"
+            title="New order"
+            onClick={() => setComposer({ mode: "order" })}
+          >
+            <ShoppingCartOutlined />
+          </button>
+          <button type="button" className="rail-link" title="Accounts">
+            <WalletOutlined />
+          </button>
+        </nav>
+        <div className="rail-spacer" />
+        <button type="button" className="rail-btn" onClick={logout} title="Logout">
           <LogoutOutlined />
         </button>
+        <div className="rail-avatar" title={session.admin?.name || "Admin"}>
+          {adminInitials(session.admin)}
+        </div>
       </aside>
 
       <main className="admin-main">
-        <header className="admin-topbar">
-          <div className="admin-topbar-brand">
-            <LogoMark className="admin-topbar-logo" />
-            <div>
-            <Title level={3} className="admin-brand">
-              HydroLink Today
-            </Title>
-            <Text type="secondary">
-              {new Date()
-                .toLocaleDateString("en-GB", {
-                  weekday: "short",
-                  day: "2-digit",
-                  month: "short",
-                })
-                .toUpperCase()}
-            </Text>
-            </div>
+        <header className="today-head">
+          <div>
+            <p className="kicker">{kicker}</p>
+            <h1 className="today-title">
+              {vendor.name} <span>{vendor.todayLabel}</span>
+            </h1>
           </div>
-          <Input
-            className="admin-search"
-            placeholder="Search house no. or customer..."
-            prefix={<span className="admin-search-hint">Ctrl K</span>}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-          <Button type="primary" size="large" icon={<PlusOutlined />} className="admin-new-order">
-            New order
-          </Button>
+          <div className="head-actions">
+            <label className="search-box">
+              <SearchOutlined />
+              <input
+                id="today-search"
+                value={search}
+                placeholder="Search house no. or customer..."
+                onChange={(event) => setSearch(event.target.value)}
+              />
+              <span className="kbd">Ctrl K</span>
+            </label>
+            <button className="btn-brand" type="button" onClick={() => setComposer({ mode: "order" })}>
+              <PlusOutlined /> New order
+            </button>
+          </div>
         </header>
 
-        <section className="admin-grid admin-kpis">
-          <article className="admin-card admin-kpi-main">
-            <Text type="secondary">Today&apos;s revenue</Text>
-            <Title level={2}>{formatRs(dashboard?.todayRevenueRs)}</Title>
-            <Text type={revenueDelta >= 0 ? "success" : "danger"}>
-              {revenueDelta}% vs yesterday
-            </Text>
-            <div className="admin-kpi-row">
-              <span>Bottles: {dashboard?.todayBottles ?? 0}</span>
-              <span>Expenses: {formatRs(dashboard?.todayExpensesRs)}</span>
-              <span>Today&apos;s sale: {formatRs(dashboard?.todayRevenueRs)}</span>
+        <section className="today-top">
+          <article className="panel revenue-card">
+            <p className="panel-label">Today&apos;s revenue</p>
+            <div className="revenue-value num">{formatRs(dashboard?.todayRevenueRs)}</div>
+            <div className={`delta ${revenueDelta > 0 ? "up" : revenueDelta < 0 ? "down" : ""}`}>
+              {Math.abs(revenueDelta).toFixed(1)}% <span>vs yesterday</span>
+            </div>
+            <div className="stat-row">
+              <div className="stat-chip">
+                <small>Bottles</small>
+                <strong className="num">{dashboard?.todayBottles ?? 0}</strong>
+              </div>
+              <div className="stat-chip bad">
+                <small>Expenses</small>
+                <strong className="num">{formatRs(expenseTotal)}</strong>
+              </div>
+              <div className="stat-chip">
+                <small>Today&apos;s sale</small>
+                <strong className="num">{formatRs(dashboard?.todayRevenueRs)}</strong>
+              </div>
             </div>
           </article>
 
-          <article className="admin-card admin-quick admin-quick-blue">
-            <div className="admin-quick-head">
-              <span>Refill</span>
-              <Tag>1 click</Tag>
+          <button
+            type="button"
+            className="product-card refill"
+            disabled={busyProduct === "refill"}
+            onClick={() => recordSale("refill")}
+          >
+            <div className="product-top">
+              <span className="click-pill">1 click</span>
             </div>
-            <Text>19L · sold on shop</Text>
-            <Title level={3}>{formatRs(dashboard?.pricing?.refillRs)}</Title>
+            <h3>{vendor.products.refill.label}</h3>
+            <p>{vendor.products.refill.detail}</p>
+            <div className="product-price num">{formatRs(dashboard?.pricing?.refillRs)}</div>
+          </button>
+
+          <button
+            type="button"
+            className="product-card bottle"
+            disabled={busyProduct === "new"}
+            onClick={() => recordSale("new")}
+          >
+            <div className="product-top">
+              <span className="click-pill">1 click</span>
+            </div>
+            <h3>{vendor.products.newBottle.label}</h3>
+            <p>{vendor.products.newBottle.detail}</p>
+            <div className="product-price num">{formatRs(dashboard?.pricing?.newBottleRs)}</div>
+          </button>
+
+          <button
+            type="button"
+            className="panel delivery-banner"
+            onClick={() => setComposer({ mode: "delivery" })}
+          >
+            <span className="banner-icon">
+              <ShoppingCartOutlined />
+            </span>
+            <span>
+              <strong>Delivery order</strong>
+              <small>House no., bottles, rider &amp; payment in one step</small>
+            </span>
+            <span className="banner-open">Open →</span>
+          </button>
+        </section>
+
+        <section className="today-mid">
+          <article className="panel">
+            <div className="panel-head">
+              <div>
+                <h3>Bottles sold</h3>
+                <p>
+                  {chartRangeCopy[chartRange]} · {seriesTotal} total
+                </p>
+              </div>
+              <div className="range-pills">
+                {CHART_RANGES.map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    className={chartRange === item ? "active" : ""}
+                    onClick={() => setChartRange(item)}
+                  >
+                    {item}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <BottlesChart series={chartSeries} />
           </article>
 
-          <article className="admin-card admin-quick admin-quick-teal">
-            <div className="admin-quick-head">
-              <span>New Bottle</span>
-              <Tag color="cyan">1 click</Tag>
+          <article className="panel mix-card">
+            <div className="panel-head">
+              <h3>Sales mix</h3>
             </div>
-            <Text>19L + bottle · on shop</Text>
-            <Title level={3}>{formatRs(dashboard?.pricing?.newBottleRs)}</Title>
-          </article>
-
-          <article className="admin-card admin-delivery-banner">
-            <div>
-              <Text strong>Delivery order</Text>
-              <div className="admin-muted">House no., bottles, rider &amp; payment in one step</div>
+            <div className="mix-body">
+              <div className="donut-wrap">
+                <div
+                  className="donut"
+                  style={{
+                    background: mixTotal
+                      ? `conic-gradient(var(--brand) 0 ${refillShare}%, var(--accent-2) ${refillShare}% 100%)`
+                      : "var(--donut-track)",
+                  }}
+                >
+                  <div className="donut-hole">
+                    <strong className="num">{refillShare}%</strong>
+                    <span>refill</span>
+                  </div>
+                </div>
+                <div className="mix-legend">
+                  <span>
+                    <i style={{ background: "var(--brand)" }} /> Refill
+                  </span>
+                  <span>
+                    <i style={{ background: "var(--accent-2)" }} /> New bottle
+                  </span>
+                </div>
+              </div>
+              <div className="mix-counts num">
+                <span>{refillCount}</span>
+                <span>{bottleCount}</span>
+              </div>
             </div>
-            <Button type="link">Open →</Button>
           </article>
         </section>
 
-        <section className="admin-grid admin-analytics">
-          <article className="admin-card admin-chart-card">
-            <div className="admin-card-head">
-              <Title level={5}>Bottles sold</Title>
-              <div className="admin-chart-tabs">
-                <Tag color="blue">7D</Tag>
-                <Tag>30D</Tag>
-                <Tag>12M</Tag>
+        <section className="today-bottom">
+          <article className="panel">
+            <div className="list-head">
+              <h3>Live sales</h3>
+              <span className="live-pill">
+                <i /> Live
+              </span>
+            </div>
+            {liveSales.length === 0 && <div className="empty-copy">No sales for this search yet.</div>}
+            {liveSales.map((order) => {
+              const kind = saleKind(order);
+              const product = productByKind(kind);
+              const walkIn = isWalkInOrder(order);
+              return (
+                <div className="sale-row" key={order.id}>
+                  <span className={`sale-icon ${walkIn ? "walk" : "drop"}`}>
+                    {walkIn ? <UserOutlined /> : <ShoppingOutlined />}
+                  </span>
+                  <span className="sale-copy">
+                    <strong>{saleTitle(order)}</strong>
+                    <small>
+                      {Number(order.quantity) || 0} · {walkIn ? product.label : product.size} ·{" "}
+                      {formatSaleTime(order.createdAt)}
+                    </small>
+                  </span>
+                  <span className="sale-amount num">{formatRs(order.revenueRs)}</span>
+                </div>
+              );
+            })}
+          </article>
+
+          <article className="panel">
+            <div className="list-head">
+              <h3>Deliveries</h3>
+              <span className="list-meta">
+                {dashboard?.deliveredToday ?? deliveredInView} / {deliveries.length || dashboard?.deliveryTarget || 0}{" "}
+                done
+              </span>
+            </div>
+            {deliveries.length === 0 && <div className="empty-copy">No deliveries in progress.</div>}
+            {deliveries.map((order) => {
+              const product = productByKind(saleKind(order));
+              const pending = order.status === "pending";
+              return (
+                <div className="delivery-row" key={order.id}>
+                  <span className="delivery-icon">
+                    {pending ? <ClockCircleOutlined /> : <ShoppingOutlined />}
+                  </span>
+                  <span className="sale-copy">
+                    <strong>{deliveryHouseLabel(order)}</strong>
+                    <small>
+                      {Number(order.quantity) || 0} · {product.size}
+                    </small>
+                  </span>
+                  <DeliveryStatusControl
+                    status={order.status}
+                    loading={updatingId === order.id}
+                    onStatusChange={(value) => onStatusChange(order.id, value)}
+                  />
+                </div>
+              );
+            })}
+          </article>
+
+          <article className="panel">
+            <div className="list-head">
+              <h3>Expenses</h3>
+              <span className="expense-head-actions">
+                <span className="expense-total num">{formatRs(expenseTotal)}</span>
+                <button
+                  className="icon-btn"
+                  type="button"
+                  aria-label="Add expense"
+                  onClick={() => setAddingExpense((value) => !value)}
+                >
+                  <PlusOutlined />
+                </button>
+              </span>
+            </div>
+            {addingExpense && (
+              <div className="expense-form">
+                <input
+                  value={expenseName}
+                  placeholder="Name"
+                  onChange={(event) => setExpenseName(event.target.value)}
+                />
+                <input
+                  value={expenseAmount}
+                  placeholder="Amount"
+                  inputMode="decimal"
+                  onChange={(event) => setExpenseAmount(event.target.value)}
+                />
+                <button type="button" onClick={saveExpense}>
+                  Add
+                </button>
               </div>
-            </div>
-            <div className="admin-line-chart">
-              {dashboard?.bottlesSoldSeries?.map((point) => {
-                const day = new Date(point.date).toLocaleDateString("en-GB", {
-                  weekday: "short",
-                });
-                const height = `${Math.max(8, (point.bottles / maxBottles) * 100)}%`;
-                return (
-                  <div key={point.date} className="admin-line-col">
-                    <div className="admin-line-bar" style={{ height }} title={`${point.bottles} bottles`} />
-                    <span>{day}</span>
+            )}
+            {todayExpenses.length === 0 && <div className="empty-copy">No expenses recorded today.</div>}
+            {todayExpenses.map((item) => (
+              <div className="expense-row" key={item.id}>
+                <span className="expense-main">
+                  <span className="expense-line">
+                    <strong>{item.name}</strong>
+                    <span className="num">{formatRs(item.amount)}</span>
+                  </span>
+                  <div className="bar-track">
+                    <div
+                      className="bar-fill"
+                      style={{ width: `${((Number(item.amount) || 0) / maxExpense) * 100}%` }}
+                    />
                   </div>
-                );
-              })}
-            </div>
-          </article>
-
-          <article className="admin-card admin-donut-card">
-            <Title level={5}>Sales mix</Title>
-            <div
-              className="admin-donut"
-              style={{
-                background: `conic-gradient(#00aeef 0 ${dashboard?.salesMix?.refillPct || 0}%, #dfe8ef ${dashboard?.salesMix?.refillPct || 0}% ${(dashboard?.salesMix?.refillPct || 0) + (dashboard?.salesMix?.newBottlePct || 0)}%, #48c9b0 0)`,
-              }}
-            >
-              <div className="admin-donut-hole">
-                {dashboard?.salesMix?.refillPct ?? 0}% refill
+                </span>
               </div>
-            </div>
-            <div className="admin-mix-legend">
-              <span>Refill {dashboard?.salesMix?.refillBottles ?? 0}</span>
-              <span>New {dashboard?.salesMix?.newBottles ?? 0}</span>
-            </div>
-          </article>
-        </section>
-
-        <section className="admin-grid admin-bottom">
-          <article className="admin-card">
-            <Title level={5}>Live sales</Title>
-            <Tag color="green" icon={<BellOutlined />}>
-              Live
-            </Tag>
-            <p className="admin-muted">
-              {filteredOrders.length
-                ? `${filteredOrders.length} orders in current view`
-                : "No sales for this search yet."}
-            </p>
-          </article>
-
-          <article className="admin-card admin-deliveries-card">
-            <div className="admin-card-head">
-              <Title level={5}>Deliveries</Title>
-              <Tag>
-                {dashboard?.deliveredToday ?? 0} / {dashboard?.deliveryTarget ?? 0} done
-              </Tag>
-            </div>
-            <div className="admin-delivery-list">
-              {deliveryRows.length === 0 ? (
-                <Alert type="info" showIcon message="No pending deliveries right now." />
-              ) : (
-                deliveryRows.map((order) => (
-                  <div key={order.id} className="admin-delivery-row">
-                    <label className="admin-row-check">
-                      <input type="checkbox" readOnly checked={false} />
-                    </label>
-                    <div className="admin-delivery-main">
-                      <Text strong>
-                        {order.ageLabel} · {order.quantity} · 19L
-                      </Text>
-                      <div className="admin-muted">
-                        {order.customerName} · {order.address}
-                      </div>
-                    </div>
-                    <div className="admin-delivery-actions">
-                      <Tag color={STATUS_COLORS[order.status] || "default"}>
-                        {order.status === "pending" ? "Pending" : "In transit"}
-                      </Tag>
-                      <Select
-                        size="small"
-                        value={order.status}
-                        style={{ minWidth: 130 }}
-                        loading={updatingId === order.id}
-                        onChange={(value) => onStatusChange(order.id, value)}
-                        options={STATUS_OPTIONS}
-                      />
-                    </div>
-                  </div>
-                ))
-              )}
-            </div>
-          </article>
-
-          <article className="admin-card">
-            <Title level={5}>Expenses</Title>
-            <Title level={3}>{formatRs(dashboard?.todayExpensesRs)}</Title>
-            <Button type="dashed">+ Add expense</Button>
+            ))}
           </article>
         </section>
       </main>
+
+      {composer && (
+        <DeliveryOrderModal
+          open
+          mode={composer.mode}
+          saving={savingOrder}
+          onClose={() => setComposer(null)}
+          onSubmit={saveComposer}
+        />
+      )}
     </div>
   );
 }

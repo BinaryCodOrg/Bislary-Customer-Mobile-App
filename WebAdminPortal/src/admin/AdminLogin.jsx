@@ -53,6 +53,10 @@ export default function AdminLogin() {
     setLoading(true);
     try {
       const result = await adminApi.verifyOtp(challengeId, otp);
+      if (!result?.token) {
+        message.error("Sign-in succeeded but no session token was returned. Redeploy the API.");
+        return;
+      }
       setAdminSession(result.token, result.admin);
       navigate("/dashboard", { replace: true });
     } catch (error) {

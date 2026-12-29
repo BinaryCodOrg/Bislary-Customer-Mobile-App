@@ -12,6 +12,13 @@ const {
   verifyOtpHandler,
   registerSuperAdminHandler,
   superAdminRegisterValidation,
+  shopSaleHandler,
+  shopSaleValidation,
+  listExpensesHandler,
+  addExpenseHandler,
+  expenseValidation,
+  counterOrderHandler,
+  counterOrderValidation,
 } = require("../controllers/adminController");
 const { adminJwtAuth } = require("../middlewares/adminJwtAuth");
 const { adminStreamAuth } = require("../middlewares/adminStreamAuth");
@@ -45,6 +52,20 @@ adminRouter.patch(
   validateRequest,
   updateOrderStatusHandler,
 );
+adminRouter.post(
+  "/shop-sales",
+  shopSaleValidation,
+  validateRequest,
+  shopSaleHandler,
+);
+adminRouter.post(
+  "/orders/counter",
+  counterOrderValidation,
+  validateRequest,
+  counterOrderHandler,
+);
+adminRouter.get("/expenses", listExpensesHandler);
+adminRouter.post("/expenses", expenseValidation, validateRequest, addExpenseHandler);
 
 module.exports = {
   adminRouter,

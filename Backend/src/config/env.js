@@ -28,7 +28,7 @@ const env = {
     brevoName: process.env.SMTP_Brevo_Name || "HydraLink",
     brevoPass: process.env.SMTP_Brevo_Pass,
     brevoHost: process.env.SMTP_Brevo_HOST || "smtp.gmail.com",
-    brevoApi: process.env.SMTP_Brevo_ApiKey || "smtp.gmail.com",
+    brevoApi: process.env.SMTP_Brevo_ApiKey || "",
   },
   autoSeed: process.env.AUTO_SEED !== "false",
   autoDeliverOnCreate: process.env.AUTO_DELIVER_ON_CREATE === "true",

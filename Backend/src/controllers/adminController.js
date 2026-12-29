@@ -14,6 +14,12 @@ const {
   updateOrderStatusByAdmin,
 } = require("../services/adminOrderService");
 const { registerSuperAdmin } = require("../services/adminRegistrationService");
+const {
+  addShopExpense,
+  createCounterOrder,
+  createWalkInShopSale,
+  listShopExpenses,
+} = require("../services/adminShopService");
 const { ApiError } = require("../utils/ApiError");
 
 const superAdminRegisterValidation = [
@@ -42,6 +48,24 @@ const updateStatusValidation = [
   body("status")
     .isIn(["pending", "in_transit", "delivered", "cancelled"])
     .withMessage("Invalid status"),
+];
+
+const shopSaleValidation = [
+  body("kind")
+    .isIn(["refill", "new"])
+    .withMessage("kind must be refill or new"),
+  body("quantity").optional().isInt({ min: 1, max: 50 }),
+];
+
+const expenseValidation = [
+  body("name").trim().notEmpty().withMessage("Name is required"),
+  body("amount").isFloat({ min: 0.01 }).withMessage("Valid amount is required"),
+];
+
+const counterOrderValidation = [
+  body("address").trim().notEmpty().withMessage("House no. or address is required"),
+  body("quantity").optional().isInt({ min: 1, max: 50 }),
+  body("orderType").optional().isIn(["refill", "new"]),
 ];
 
 /** Backend-only: create SuperAdmin in AdminTable (not used by WebAdminPortal UI). */
@@ -121,6 +145,39 @@ const updateOrderStatusHandler = asyncHandler(async (req, res) => {
   });
 });
 
+const shopSaleHandler = asyncHandler(async (req, res) => {
+  const order = await createWalkInShopSale({
+    kind: req.body.kind,
+    quantity: req.body.quantity,
+  });
+  res.status(201).json({ success: true, order });
+});
+
+const counterOrderHandler = asyncHandler(async (req, res) => {
+  const order = await createCounterOrder({
+    address: req.body.address,
+    quantity: req.body.quantity,
+    orderType: req.body.orderType,
+  });
+  res.status(201).json({ success: true, order });
+});
+
+const listExpensesHandler = asyncHandler(async (req, res) => {
+  const expenses = await listShopExpenses({
+    day: req.query.today === "1" ? new Date() : undefined,
+  });
+  res.json(expenses);
+});
+
+const addExpenseHandler = asyncHandler(async (req, res) => {
+  const expense = await addShopExpense({
+    name: req.body.name,
+    amount: req.body.amount,
+    adminId: req.admin._id,
+  });
+  res.status(201).json({ success: true, expense });
+});
+
 const streamEventsHandler = asyncHandler(async (req, res) => {
   res.setHeader("Content-Type", "text/event-stream");
   res.setHeader("Cache-Control", "no-cache");
@@ -157,5 +214,12 @@ module.exports = {
   dashboardHandler,
   listOrdersHandler,
   updateOrderStatusHandler,
+  shopSaleValidation,
+  expenseValidation,
+  shopSaleHandler,
+  counterOrderValidation,
+  counterOrderHandler,
+  listExpensesHandler,
+  addExpenseHandler,
   streamEventsHandler,
 };

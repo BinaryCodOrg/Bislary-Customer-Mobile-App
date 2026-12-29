@@ -6,6 +6,7 @@ const { ApiError } = require("../utils/ApiError");
 const { formatAdminOrder } = require("../utils/adminFormatters");
 const { createNotification } = require("./activityService");
 const { publishAdminEvent } = require("./adminEventBus");
+const { listShopExpenses, sumTodayExpenses } = require("./adminShopService");
 const { markOrderDelivered } = require("./orderFulfillmentService");
 
 const ETA_BY_STATUS = {
@@ -193,13 +194,16 @@ async function getDashboardSummary() {
 
   const mixTotal = refillBottles + newBottles;
   const refillPct = mixTotal ? Math.round((refillBottles / mixTotal) * 100) : 0;
+  const todayExpensesRs = await sumTodayExpenses();
+  const todayExpenses = await listShopExpenses({ day: new Date() });
 
   return {
     todayRevenueRs: todayRevenue,
     revenueDeltaPct: Number(revenueDeltaPct.toFixed(1)),
     todayBottles,
     todaySalesCount: todaySaleCount,
-    todayExpensesRs: 0,
+    todayExpensesRs,
+    todayExpenses,
     pendingDeliveries,
     deliveredToday,
     deliveryTarget,

@@ -63,18 +63,37 @@ async function requestOtp(email, phone) {
 
   // 6. Send OTP via Email service
   if (email) {
-    await sendEmail({
-      to: email,
-      subject: "Your Login Verification Code",
-      text: `Your login code is: ${otpCode}`,
-      html: generateOtpEmailText(otpCode),
-    });
+    try {
+      await sendEmail({
+        to: email,
+        subject: "Your Login Verification Code",
+        text: `Your login code is: ${otpCode}`,
+        html: generateOtpEmailText(otpCode),
+      });
+    } catch (error) {
+      if (env.nodeEnv !== "production") {
+        console.warn(
+          `[mobile-otp] Email failed for ${email}; dev code: ${otpCode}`,
+          error?.message,
+        );
+      } else {
+        await OtpSession.deleteOne({ _id: session._id });
+        throw error;
+      }
+    }
   }
 
-  return {
+  const response = {
     success: true,
     message: "OTP sent successfully to your email.",
   };
+
+  if (env.nodeEnv !== "production" && email) {
+    response.devOtpHint =
+      "If email did not arrive, check server logs for [mobile-otp] or use DEV_OTP only in local dev.";
+  }
+
+  return response;
 }
 
 async function verifyOtp(email, phone, otp) {
