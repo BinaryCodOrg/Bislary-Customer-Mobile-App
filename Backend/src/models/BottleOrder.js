@@ -21,6 +21,10 @@ const bottleOrderSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    customerNameSnapshot: {
+      type: String,
+      default: "",
+    },
     orderType: {
       type: String,
       enum: ["refill", "new"],

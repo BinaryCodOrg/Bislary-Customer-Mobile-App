@@ -11,7 +11,7 @@ function App() {
   return (
     <Routes>
       <Route path="/login" element={<AdminLogin />} />
-      <Route path="/dashboard/*" element={<AdminDashboard />} />
+      <Route path="/dashboard" element={<AdminDashboard />} />
       <Route
         path="/"
         element={<Navigate to={session?.token ? "/dashboard" : "/login"} replace />}

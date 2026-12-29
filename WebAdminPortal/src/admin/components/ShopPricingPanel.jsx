@@ -7,7 +7,7 @@ function formatRs(value) {
   return `Rs ${Number(value || 0).toLocaleString("en-PK")}`;
 }
 
-export default function ShopPricingPanel({ onUpdated }) {
+export default function ShopPricingPanel({ onUpdated, inModal = false }) {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [refillRs, setRefillRs] = useState(100);
@@ -49,8 +49,13 @@ export default function ShopPricingPanel({ onUpdated }) {
     }
   };
 
+  const Wrapper = inModal ? "div" : "article";
+  const className = inModal
+    ? "shop-pricing-panel shop-pricing-panel--in-modal"
+    : "panel shop-pricing-panel";
+
   return (
-    <article className="panel shop-pricing-panel">
+    <Wrapper className={className}>
       {updatedAt ? (
         <p className="shop-pricing-updated">
           Last saved {new Date(updatedAt).toLocaleString()}
@@ -90,6 +95,6 @@ export default function ShopPricingPanel({ onUpdated }) {
       <Button type="primary" loading={saving} disabled={loading} onClick={save}>
         Save prices
       </Button>
-    </article>
+    </Wrapper>
   );
 }

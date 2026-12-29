@@ -6,12 +6,36 @@ export function isWalkInOrder(order) {
   return address.includes("walk-in") || name.includes("walk-in");
 }
 
-export function saleTitle(order) {
+export function isDeliveryQueueOrder(order) {
+  if (isWalkInOrder(order)) return false;
+  return ["pending", "in_transit"].includes(order?.status);
+}
+
+export function customerPrimaryLabel(order) {
   if (isWalkInOrder(order)) return "Walk-in";
-  const address = String(order?.address || "").trim();
-  if (address && address.length <= 32) return address.split(",")[0];
-  if (order?.customerName) return order.customerName;
-  return address.slice(0, 24) || "Customer";
+  return String(order?.customerName || "").trim() || "Customer";
+}
+
+export function customerPhoneLine(order) {
+  if (isWalkInOrder(order)) return "";
+  return String(order?.customerPhone || "").trim();
+}
+
+/** @deprecated use customerPrimaryLabel */
+export function customerDisplayName(order) {
+  return customerPrimaryLabel(order);
+}
+
+export function orderAddressLine(order) {
+  if (isWalkInOrder(order)) {
+    return String(order?.address || "Shop counter").trim();
+  }
+  return String(order?.address || "").trim() || "Address not provided";
+}
+
+/** @deprecated use customerDisplayName for list titles */
+export function saleTitle(order) {
+  return customerDisplayName(order);
 }
 
 export function formatSaleTime(value) {
@@ -26,11 +50,6 @@ export function orderMatchesSearch(order, query) {
   return `${order.address || ""} ${order.customerName || ""} ${order.customerPhone || ""}`
     .toLowerCase()
     .includes(q);
-}
-
-export function deliveryHouseLabel(order) {
-  if (isWalkInOrder(order)) return order.ageLabel || "—";
-  return saleTitle(order);
 }
 
 export { vendor };

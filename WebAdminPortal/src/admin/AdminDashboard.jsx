@@ -10,22 +10,22 @@ import {
 } from "@ant-design/icons";
 import { Spin, message } from "antd";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Navigate, useLocation, useNavigate } from "react-router-dom";
+import { Navigate, useNavigate } from "react-router-dom";
 
 import { LogoMark } from "./BrandLogo";
 import DeliveryOrderModal from "./DeliveryOrderModal";
 import { adminApi, clearAdminSession, getAdminSession } from "./adminApi";
 import BottlesChart from "./components/BottlesChart";
 import DeliveryStatusControl from "./components/DeliveryStatusControl";
-import ShopPricingPanel from "./components/ShopPricingPanel";
+import ShopPricingModal from "./ShopPricingModal";
 import { productByKind, saleKind, vendor } from "./branding/vendor";
 import { buildBottleSeries, chartRangeCopy, isToday } from "./utils/chartSeries";
+import OrderCustomerCopy from "./components/OrderCustomerCopy";
 import {
-  deliveryHouseLabel,
   formatSaleTime,
+  isDeliveryQueueOrder,
   isWalkInOrder,
   orderMatchesSearch,
-  saleTitle,
 } from "./utils/orderDisplay";
 import "./AdminDashboard.css";
 
@@ -44,8 +44,6 @@ function adminInitials(admin) {
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
-  const location = useLocation();
-  const isPricingView = location.pathname.includes("/pricing");
   const session = getAdminSession();
   const [loading, setLoading] = useState(true);
   const [dashboard, setDashboard] = useState(null);
@@ -60,6 +58,7 @@ export default function AdminDashboard() {
   const [addingExpense, setAddingExpense] = useState(false);
   const [expenseName, setExpenseName] = useState("");
   const [expenseAmount, setExpenseAmount] = useState("");
+  const [pricingOpen, setPricingOpen] = useState(false);
 
   const loadAll = useCallback(async () => {
     try {
@@ -96,6 +95,15 @@ export default function AdminDashboard() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
+  const refreshOrders = useCallback(async () => {
+    try {
+      const orderRows = await adminApi.getOrders("all");
+      setOrders(orderRows);
+    } catch {
+      // keep current list on transient failures
+    }
+  }, []);
+
   useEffect(() => {
     const closeStream = adminApi.openEventStream((event) => {
       if (event.type === "order.created") {
@@ -104,18 +112,39 @@ export default function AdminDashboard() {
           if (exists) return current;
           return [event.payload, ...current];
         });
+        void refreshOrders();
         loadAll();
         message.info("New order received");
       }
       if (event.type === "order.updated") {
-        setOrders((current) =>
-          current.map((row) => (row.id === event.payload.id ? event.payload : row)),
-        );
+        const payload = event.payload;
+        if (payload?.status === "cancelled") {
+          setOrders((current) => current.filter((row) => row.id !== payload.id));
+          message.info("Order cancelled by customer");
+        } else {
+          setOrders((current) => {
+            const index = current.findIndex((row) => row.id === payload.id);
+            if (index === -1) return [payload, ...current];
+            const next = [...current];
+            next[index] = payload;
+            return next;
+          });
+        }
+        void refreshOrders();
         loadAll();
       }
     });
     return closeStream;
-  }, [loadAll]);
+  }, [loadAll, refreshOrders]);
+
+  useEffect(() => {
+    const poll = setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void refreshOrders();
+      }
+    }, 20000);
+    return () => clearInterval(poll);
+  }, [refreshOrders]);
 
   const activeOrders = useMemo(
     () => orders.filter((order) => order.status !== "cancelled"),
@@ -142,24 +171,28 @@ export default function AdminDashboard() {
   const mixTotal = refillCount + bottleCount;
   const refillShare = mixTotal ? Math.round((refillCount / mixTotal) * 100) : dashboard?.salesMix?.refillPct ?? 0;
 
-  const liveSales = useMemo(
-    () =>
-      todayOrders
-        .filter((order) => orderMatchesSearch(order, search))
-        .slice(0, 6),
-    [todayOrders, search],
-  );
-
   const deliveries = useMemo(
     () =>
       activeOrders
-        .filter((order) => ["pending", "in_transit"].includes(order.status))
+        .filter((order) => isDeliveryQueueOrder(order))
         .filter((order) => orderMatchesSearch(order, search))
+        .sort(
+          (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+        )
         .slice(0, 12),
     [activeOrders, search],
   );
 
-  const deliveredInView = deliveries.filter((order) => order.status === "delivered").length;
+  const liveSales = useMemo(
+    () =>
+      todayOrders
+        .filter((order) => !isDeliveryQueueOrder(order))
+        .filter((order) => orderMatchesSearch(order, search))
+        .slice(0, 8),
+    [todayOrders, search],
+  );
+
+  const deliveriesInQueue = deliveries.length;
 
   const todayExpenses = useMemo(
     () =>
@@ -262,6 +295,13 @@ export default function AdminDashboard() {
     .toLocaleDateString("en-US", { month: "short" })
     .toUpperCase()}`;
 
+  const onShopPricingUpdated = (pricing) => {
+    setDashboard((current) =>
+      current ? { ...current, pricing: { ...current.pricing, ...pricing } } : current,
+    );
+    loadAll();
+  };
+
   return (
     <div className="admin-shell">
       <aside className="app-rail" aria-label="Main navigation">
@@ -269,30 +309,22 @@ export default function AdminDashboard() {
           <LogoMark className="rail-logo-img" />
         </button>
         <nav className="rail-nav">
-          <button
-            type="button"
-            className={`rail-link${!isPricingView ? " active" : ""}`}
-            title="Today"
-            onClick={() => navigate("/dashboard")}
-          >
+          <button type="button" className="rail-link active" title="Today">
             <ShoppingOutlined />
           </button>
           <button
             type="button"
             className="rail-link"
             title="New order"
-            onClick={() => {
-              navigate("/dashboard");
-              setComposer({ mode: "order" });
-            }}
+            onClick={() => setComposer({ mode: "order" })}
           >
             <ShoppingCartOutlined />
           </button>
           <button
             type="button"
-            className={`rail-link${isPricingView ? " active" : ""}`}
+            className="rail-link"
             title="Shop pricing"
-            onClick={() => navigate("/dashboard/pricing")}
+            onClick={() => setPricingOpen(true)}
           >
             <TagsOutlined />
           </button>
@@ -307,27 +339,6 @@ export default function AdminDashboard() {
       </aside>
 
       <main className="admin-main">
-        {isPricingView ? (
-          <div className="admin-pricing-page">
-            <header className="today-head">
-              <div>
-                <p className="kicker">{kicker}</p>
-                <h1 className="today-title">
-                  {vendor.name} <span>Pricing</span>
-                </h1>
-              </div>
-            </header>
-            <ShopPricingPanel
-              onUpdated={(pricing) => {
-                setDashboard((current) =>
-                  current ? { ...current, pricing: { ...current.pricing, ...pricing } } : current,
-                );
-                loadAll();
-              }}
-            />
-          </div>
-        ) : (
-          <>
         <header className="today-head">
           <div>
             <p className="kicker">{kicker}</p>
@@ -483,12 +494,20 @@ export default function AdminDashboard() {
         <section className="today-bottom">
           <article className="panel">
             <div className="list-head">
-              <h3>Live sales</h3>
+              <div>
+                <h3>Live sales</h3>
+                <p className="list-sub">Shop counter &amp; completed today</p>
+              </div>
               <span className="live-pill">
                 <i /> Live
               </span>
             </div>
-            {liveSales.length === 0 && <div className="empty-copy">No sales for this search yet.</div>}
+            {liveSales.length === 0 && (
+              <div className="empty-copy">
+                No counter or completed sales yet. App orders appear under Deliveries until
+                complete.
+              </div>
+            )}
             {liveSales.map((order) => {
               const kind = saleKind(order);
               const product = productByKind(kind);
@@ -498,13 +517,10 @@ export default function AdminDashboard() {
                   <span className={`sale-icon ${walkIn ? "walk" : "drop"}`}>
                     {walkIn ? <UserOutlined /> : <ShoppingOutlined />}
                   </span>
-                  <span className="sale-copy">
-                    <strong>{saleTitle(order)}</strong>
-                    <small>
-                      {Number(order.quantity) || 0} · {walkIn ? product.label : product.size} ·{" "}
-                      {formatSaleTime(order.createdAt)}
-                    </small>
-                  </span>
+                  <OrderCustomerCopy
+                    order={order}
+                    meta={`${Number(order.quantity) || 0} · ${walkIn ? product.label : product.size} · ${formatSaleTime(order.createdAt)}`}
+                  />
                   <span className="sale-amount num">{formatRs(order.revenueRs)}</span>
                 </div>
               );
@@ -513,13 +529,17 @@ export default function AdminDashboard() {
 
           <article className="panel">
             <div className="list-head">
-              <h3>Deliveries</h3>
+              <div>
+                <h3>Deliveries</h3>
+                <p className="list-sub">Mobile app orders — change status here</p>
+              </div>
               <span className="list-meta">
-                {dashboard?.deliveredToday ?? deliveredInView} / {deliveries.length || dashboard?.deliveryTarget || 0}{" "}
-                done
+                {dashboard?.deliveredToday ?? 0} done · {deliveriesInQueue} active
               </span>
             </div>
-            {deliveries.length === 0 && <div className="empty-copy">No deliveries in progress.</div>}
+            {deliveries.length === 0 && (
+              <div className="empty-copy">No app orders waiting for delivery.</div>
+            )}
             {deliveries.map((order) => {
               const product = productByKind(saleKind(order));
               const pending = order.status === "pending";
@@ -528,12 +548,10 @@ export default function AdminDashboard() {
                   <span className="delivery-icon">
                     {pending ? <ClockCircleOutlined /> : <ShoppingOutlined />}
                   </span>
-                  <span className="sale-copy">
-                    <strong>{deliveryHouseLabel(order)}</strong>
-                    <small>
-                      {Number(order.quantity) || 0} · {product.size}
-                    </small>
-                  </span>
+                  <OrderCustomerCopy
+                    order={order}
+                    meta={`${Number(order.quantity) || 0} · ${product.size}`}
+                  />
                   <DeliveryStatusControl
                     status={order.status}
                     loading={updatingId === order.id}
@@ -596,11 +614,15 @@ export default function AdminDashboard() {
             ))}
           </article>
         </section>
-          </>
-        )}
       </main>
 
-      {composer && (
+      <ShopPricingModal
+        open={pricingOpen}
+        onClose={() => setPricingOpen(false)}
+        onUpdated={onShopPricingUpdated}
+      />
+
+      {composer ? (
         <DeliveryOrderModal
           open
           mode={composer.mode}
@@ -608,7 +630,7 @@ export default function AdminDashboard() {
           onClose={() => setComposer(null)}
           onSubmit={saveComposer}
         />
-      )}
+      ) : null}
     </div>
   );
 }
