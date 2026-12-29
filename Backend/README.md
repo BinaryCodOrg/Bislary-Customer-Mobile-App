@@ -91,8 +91,27 @@ Helper script (uses `MONGODB_URI` from `.env` only):
 npm run admin:create -- --name "Usama Faheem Ahmed" --email "you@gmail.com" --password "your-password"
 ```
 
-Admin API (JWT must include `role: "Admin"`):
+### Register Super Admin (API only — no WebAdminPortal form)
 
+Set `SUPER_ADMIN_BOOTSTRAP_SECRET` in `.env`, then call once from Postman/curl:
+
+```http
+POST /api/admin/auth/register/super-admin
+x-super-admin-bootstrap-key: <SUPER_ADMIN_BOOTSTRAP_SECRET>
+Content-Type: application/json
+
+{
+  "name": "Usama Faheem Ahmed",
+  "email": "usamafaheemahmed80@gmail.com",
+  "password": "minimum-8-chars"
+}
+```
+
+Creates `role: "SuperAdmin"` in **AdminTable**. Use the normal **login + email OTP** flow on the portal afterward.
+
+Admin API:
+
+- `POST /api/admin/auth/register/super-admin` — bootstrap secret header (not public UI)
 - `POST /api/admin/auth/login` — step 1
 - `POST /api/admin/auth/verify-otp` — step 2
 - `GET /api/admin/dashboard`

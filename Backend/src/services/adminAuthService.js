@@ -9,7 +9,11 @@ const { ApiError } = require("../utils/ApiError");
 const { generateOtpEmailText } = require("../utils/generateOtpEmailText");
 const { sendEmail } = require("../utils/mailer");
 
-const ADMIN_JWT_ROLE = "Admin";
+const PORTAL_ADMIN_ROLES = ["Admin", "SuperAdmin"];
+
+function isPortalAdminRole(role) {
+  return PORTAL_ADMIN_ROLES.includes(role);
+}
 const ADMIN_OTP_MINUTES = 10;
 
 function getPasswordHash(admin) {
@@ -30,10 +34,11 @@ function generate4DigitOtp() {
 }
 
 function generateAdminAccessToken(admin) {
+  const role = isPortalAdminRole(admin.role) ? admin.role : "Admin";
   return jwt.sign(
     {
       sub: admin._id.toString(),
-      role: ADMIN_JWT_ROLE,
+      role,
       email: admin.email,
       audience: "hydralink-admin-portal",
     },
@@ -44,7 +49,7 @@ function generateAdminAccessToken(admin) {
 
 function verifyAdminAccessToken(token) {
   const payload = jwt.verify(token, env.jwt.accessSecret);
-  if (payload.role !== ADMIN_JWT_ROLE) {
+  if (!isPortalAdminRole(payload.role)) {
     const error = new Error("Not a web admin token");
     error.statusCode = 403;
     throw error;
@@ -61,7 +66,7 @@ async function verifyAdminPassword(email, password) {
   const admin = await Admin.findOne({
     email: email.toLowerCase(),
     active: true,
-    role: "Admin",
+    role: { $in: PORTAL_ADMIN_ROLES },
   }).setOptions({ strict: false });
 
   if (!admin) {
@@ -134,7 +139,7 @@ async function completeAdminEmailOtpLogin(challengeId, otp) {
   }
 
   const admin = await Admin.findById(session.adminId);
-  if (!admin || !admin.active || admin.role !== "Admin") {
+  if (!admin || !admin.active || !isPortalAdminRole(admin.role)) {
     throw new ApiError(401, "Admin account is not available.");
   }
 
@@ -149,13 +154,14 @@ async function completeAdminEmailOtpLogin(challengeId, otp) {
 }
 
 function assertNotMobileUserToken(payload) {
-  if (payload.phone && payload.role !== ADMIN_JWT_ROLE) {
+  if (payload.phone && !isPortalAdminRole(payload.role)) {
     throw new ApiError(403, "Mobile app login cannot access the admin portal.");
   }
 }
 
 module.exports = {
-  ADMIN_JWT_ROLE,
+  PORTAL_ADMIN_ROLES,
+  isPortalAdminRole,
   formatAdminSafe,
   generateAdminAccessToken,
   verifyAdminAccessToken,

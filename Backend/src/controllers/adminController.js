@@ -13,7 +13,16 @@ const {
   listAdminOrders,
   updateOrderStatusByAdmin,
 } = require("../services/adminOrderService");
+const { registerSuperAdmin } = require("../services/adminRegistrationService");
 const { ApiError } = require("../utils/ApiError");
+
+const superAdminRegisterValidation = [
+  body("name").trim().notEmpty().withMessage("Name is required"),
+  body("email").isEmail().withMessage("Valid email is required"),
+  body("password")
+    .isLength({ min: 8 })
+    .withMessage("Password must be at least 8 characters"),
+];
 
 const adminLoginValidation = [
   body("email").isEmail().withMessage("Valid email is required"),
@@ -34,6 +43,22 @@ const updateStatusValidation = [
     .isIn(["pending", "in_transit", "delivered", "cancelled"])
     .withMessage("Invalid status"),
 ];
+
+/** Backend-only: create SuperAdmin in AdminTable (not used by WebAdminPortal UI). */
+const registerSuperAdminHandler = asyncHandler(async (req, res) => {
+  const admin = await registerSuperAdmin({
+    name: req.body.name,
+    email: req.body.email,
+    password: req.body.password,
+  });
+
+  res.status(201).json({
+    success: true,
+    message:
+      "Super admin registered. Sign in via the Web Admin login (email, password, email OTP).",
+    admin,
+  });
+});
 
 /** Step 1: email + password → send OTP to admin email */
 const loginHandler = asyncHandler(async (req, res) => {
@@ -122,9 +147,11 @@ const streamEventsHandler = asyncHandler(async (req, res) => {
 });
 
 module.exports = {
+  superAdminRegisterValidation,
   adminLoginValidation,
   adminVerifyOtpValidation,
   updateStatusValidation,
+  registerSuperAdminHandler,
   loginHandler,
   verifyOtpHandler,
   dashboardHandler,

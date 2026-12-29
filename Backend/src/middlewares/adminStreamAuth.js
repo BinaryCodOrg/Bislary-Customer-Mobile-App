@@ -1,6 +1,7 @@
 const { Admin } = require("../models/Admin");
 const {
   assertNotMobileUserToken,
+  isPortalAdminRole,
   verifyAdminAccessToken,
 } = require("../services/adminAuthService");
 const { ApiError } = require("../utils/ApiError");
@@ -21,7 +22,7 @@ async function adminStreamAuth(req, res, next) {
 
     const admin = await Admin.findById(payload.sub);
 
-    if (!admin || !admin.active || admin.role !== "Admin") {
+    if (!admin || !admin.active || !isPortalAdminRole(admin.role)) {
       throw new ApiError(401, "Admin session is invalid");
     }
 

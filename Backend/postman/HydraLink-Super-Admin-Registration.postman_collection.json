@@ -1,0 +1,140 @@
+{
+  "info": {
+    "_postman_id": "b8f3c2a1-4d5e-6f7a-8b9c-0d1e2f3a4b5c",
+    "name": "HydraLink — Super Admin Registration",
+    "description": "Backend-only Super Admin bootstrap (not exposed in Web Admin Portal UI).\n\n1. Set collection variables `baseUrl` and `superAdminBootstrapKey` (must match `SUPER_ADMIN_BOOTSTRAP_SECRET` on the server).\n2. Run **Register Super Admin**.\n3. Sign in on the portal with email + password, then complete email OTP (optional Postman requests included).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:4000",
+      "type": "string"
+    },
+    {
+      "key": "superAdminBootstrapKey",
+      "value": "replace-with-SUPER_ADMIN_BOOTSTRAP_SECRET",
+      "type": "string"
+    },
+    {
+      "key": "adminEmail",
+      "value": "admin@example.com",
+      "type": "string"
+    },
+    {
+      "key": "adminPassword",
+      "value": "ChangeMe123",
+      "type": "string"
+    },
+    {
+      "key": "challengeId",
+      "value": "",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Register Super Admin",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "x-super-admin-bootstrap-key",
+            "value": "{{superAdminBootstrapKey}}",
+            "description": "Must equal SUPER_ADMIN_BOOTSTRAP_SECRET in Backend/.env"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"name\": \"Super Admin\",\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/auth/register/super-admin",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "auth", "register", "super-admin"]
+        },
+        "description": "Creates a SuperAdmin row in AdminTable.\n\n**201** — `success`, `message`, `admin` (no password).\n**403** — invalid bootstrap key.\n**503** — `SUPER_ADMIN_BOOTSTRAP_SECRET` not set on server.\n**409** — email already registered."
+      },
+      "response": []
+    },
+    {
+      "name": "Admin Login (send OTP)",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{adminEmail}}\",\n  \"password\": \"{{adminPassword}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/auth/login",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "auth", "login"]
+        },
+        "description": "After registration: verifies password and emails OTP. Copy `challengeId` from the response into the collection variable, then run **Verify OTP**."
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const json = pm.response.json();",
+              "if (json && json.challengeId) {",
+              "  pm.collectionVariables.set('challengeId', json.challengeId);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "response": []
+    },
+    {
+      "name": "Admin Verify OTP",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"challengeId\": \"{{challengeId}}\",\n  \"otp\": \"1234\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": {
+          "raw": "{{baseUrl}}/api/admin/auth/verify-otp",
+          "host": ["{{baseUrl}}"],
+          "path": ["api", "admin", "auth", "verify-otp"]
+        },
+        "description": "Replace `otp` in the body with the code from email (or dev console when SMTP is not configured)."
+      },
+      "response": []
+    }
+  ]
+}

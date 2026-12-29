@@ -10,13 +10,23 @@ const {
   updateStatusValidation,
   adminVerifyOtpValidation,
   verifyOtpHandler,
+  registerSuperAdminHandler,
+  superAdminRegisterValidation,
 } = require("../controllers/adminController");
 const { adminJwtAuth } = require("../middlewares/adminJwtAuth");
 const { adminStreamAuth } = require("../middlewares/adminStreamAuth");
+const { requireSuperAdminBootstrapKey } = require("../middlewares/superAdminBootstrapAuth");
 const { validateRequest } = require("../middlewares/validateRequest");
 
 const adminRouter = express.Router();
 
+adminRouter.post(
+  "/auth/register/super-admin",
+  requireSuperAdminBootstrapKey,
+  superAdminRegisterValidation,
+  validateRequest,
+  registerSuperAdminHandler,
+);
 adminRouter.post("/auth/login", adminLoginValidation, validateRequest, loginHandler);
 adminRouter.post(
   "/auth/verify-otp",
