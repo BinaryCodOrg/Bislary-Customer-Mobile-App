@@ -1,0 +1,234 @@
+const { CUSTOMER_STATUS_FROM_ADMIN } = require("../constants/orders");
+const { NEW_BOTTLE_PRICE_RS, REFILL_PRICE_RS } = require("../constants/pricing");
+const { BottleOrder } = require("../models/BottleOrder");
+const { User } = require("../models/User");
+const { ApiError } = require("../utils/ApiError");
+const { formatAdminOrder } = require("../utils/adminFormatters");
+const { createNotification } = require("./activityService");
+const { publishAdminEvent } = require("./adminEventBus");
+const { markOrderDelivered } = require("./orderFulfillmentService");
+
+const ETA_BY_STATUS = {
+  confirmed: "Pending",
+  in_transit: "In transit",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+};
+
+async function loadOrderWithUser(orderId) {
+  const order = await BottleOrder.findById(orderId);
+  if (!order) {
+    return null;
+  }
+  const user = await User.findById(order.userId);
+  return { order, user };
+}
+
+async function updateOrderStatusByAdmin(orderId, adminStatus) {
+  const mapped = CUSTOMER_STATUS_FROM_ADMIN[adminStatus];
+  if (!mapped) {
+    throw new ApiError(400, "Invalid order status.");
+  }
+
+  const { order, user } = await loadOrderWithUser(orderId);
+  if (!order) {
+    throw new ApiError(404, "Order not found");
+  }
+
+  if (order.status === "cancelled") {
+    throw new ApiError(400, "Cancelled orders cannot be updated.");
+  }
+
+  if (mapped === "delivered") {
+    if (order.status === "delivered") {
+      return formatAdminOrder(order, user);
+    }
+
+    const delivery = await markOrderDelivered(order._id);
+    const refreshed = await BottleOrder.findById(order._id);
+    const formatted = formatAdminOrder(refreshed, user);
+
+    publishAdminEvent("order.updated", formatted);
+    return formatted;
+  }
+
+  if (mapped === "in_transit" && order.status === "delivered") {
+    throw new ApiError(400, "Delivered orders cannot move back to in transit.");
+  }
+
+  order.status = mapped;
+  order.etaLabel = ETA_BY_STATUS[mapped] || order.etaLabel;
+  await order.save();
+
+  if (mapped === "in_transit") {
+    await createNotification({
+      userId: order.userId,
+      title: "Order out for delivery",
+      body: "Your bottle order is on the way.",
+    });
+  }
+
+  if (mapped === "cancelled") {
+    await createNotification({
+      userId: order.userId,
+      title: "Order cancelled",
+      body: "Your order was cancelled by the shop.",
+    });
+  }
+
+  const formatted = formatAdminOrder(order, user);
+  publishAdminEvent("order.updated", formatted);
+  return formatted;
+}
+
+async function listAdminOrders({ status, limit = 50 } = {}) {
+  const query = {};
+  if (status && status !== "all") {
+    if (status === "pending") {
+      query.status = "confirmed";
+    } else {
+      query.status = CUSTOMER_STATUS_FROM_ADMIN[status] || status;
+    }
+  }
+
+  const orders = await BottleOrder.find(query)
+    .sort({ createdAt: -1 })
+    .limit(limit);
+
+  const userIds = [...new Set(orders.map((o) => o.userId.toString()))];
+  const users = await User.find({ _id: { $in: userIds } });
+  const userMap = new Map(users.map((u) => [u._id.toString(), u]));
+
+  return orders.map((order) =>
+    formatAdminOrder(order, userMap.get(order.userId.toString())),
+  );
+}
+
+function startOfDay(date) {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+async function getDashboardSummary() {
+  const now = new Date();
+  const todayStart = startOfDay(now);
+  const yesterdayStart = new Date(todayStart);
+  yesterdayStart.setDate(yesterdayStart.getDate() - 1);
+
+  const recentOrders = await BottleOrder.find({
+    createdAt: { $gte: yesterdayStart },
+  });
+
+  let todayRevenue = 0;
+  let yesterdayRevenue = 0;
+  let todayBottles = 0;
+  let todaySaleCount = 0;
+
+  for (const order of recentOrders) {
+    if (order.status === "cancelled") {
+      continue;
+    }
+    const revenue =
+      (order.orderType === "new" ? NEW_BOTTLE_PRICE_RS : REFILL_PRICE_RS) *
+      order.quantity;
+    const createdAt = order.createdAt;
+
+    if (createdAt >= todayStart) {
+      todayRevenue += revenue;
+      todayBottles += order.quantity;
+      todaySaleCount += 1;
+    } else if (createdAt >= yesterdayStart && createdAt < todayStart) {
+      yesterdayRevenue += revenue;
+    }
+  }
+
+  const revenueDeltaPct =
+    yesterdayRevenue > 0
+      ? ((todayRevenue - yesterdayRevenue) / yesterdayRevenue) * 100
+      : todayRevenue > 0
+        ? 100
+        : 0;
+
+  const pendingDeliveries = await BottleOrder.countDocuments({
+    status: { $in: ["confirmed", "in_transit"] },
+  });
+
+  const deliveredToday = await BottleOrder.countDocuments({
+    status: "delivered",
+    updatedAt: { $gte: todayStart },
+  });
+
+  const deliveryTarget = Math.max(pendingDeliveries + deliveredToday, 6);
+
+  const chartStart = new Date(todayStart);
+  chartStart.setDate(chartStart.getDate() - 6);
+
+  const weekOrders = await BottleOrder.find({
+    createdAt: { $gte: chartStart },
+    status: { $ne: "cancelled" },
+  });
+
+  const bottlesByDay = {};
+  for (let i = 0; i < 7; i += 1) {
+    const day = new Date(chartStart);
+    day.setDate(chartStart.getDate() + i);
+    const key = day.toISOString().slice(0, 10);
+    bottlesByDay[key] = 0;
+  }
+
+  let refillBottles = 0;
+  let newBottles = 0;
+  for (const order of weekOrders) {
+    const key = startOfDay(order.createdAt).toISOString().slice(0, 10);
+    if (bottlesByDay[key] != null) {
+      bottlesByDay[key] += order.quantity;
+    }
+    if (order.orderType === "new") {
+      newBottles += order.quantity;
+    } else {
+      refillBottles += order.quantity;
+    }
+  }
+
+  const mixTotal = refillBottles + newBottles;
+  const refillPct = mixTotal ? Math.round((refillBottles / mixTotal) * 100) : 0;
+
+  return {
+    todayRevenueRs: todayRevenue,
+    revenueDeltaPct: Number(revenueDeltaPct.toFixed(1)),
+    todayBottles,
+    todaySalesCount: todaySaleCount,
+    todayExpensesRs: 0,
+    pendingDeliveries,
+    deliveredToday,
+    deliveryTarget,
+    bottlesSoldSeries: Object.entries(bottlesByDay).map(([date, bottles]) => ({
+      date,
+      bottles,
+    })),
+    salesMix: {
+      refillPct,
+      newBottlePct: mixTotal ? 100 - refillPct : 0,
+      refillBottles,
+      newBottles,
+    },
+    pricing: {
+      refillRs: REFILL_PRICE_RS,
+      newBottleRs: NEW_BOTTLE_PRICE_RS,
+    },
+  };
+}
+
+function notifyOrderCreated(order, user) {
+  const formatted = formatAdminOrder(order, user);
+  publishAdminEvent("order.created", formatted);
+  return formatted;
+}
+
+module.exports = {
+  updateOrderStatusByAdmin,
+  listAdminOrders,
+  getDashboardSummary,
+  notifyOrderCreated,
+};

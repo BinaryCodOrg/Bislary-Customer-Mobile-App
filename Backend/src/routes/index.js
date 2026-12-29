@@ -1,6 +1,7 @@
 const express = require("express");
 
 const { authMiddleware } = require("../middlewares/auth");
+const { adminRouter } = require("./adminRoutes");
 const { authRouter } = require("./authRoutes");
 const { loyaltyRouter } = require("./loyaltyRoutes");
 const { notificationRouter } = require("./notificationRoutes");
@@ -12,6 +13,7 @@ const { userRouter } = require("./userRoutes");
 const apiRouter = express.Router();
 
 apiRouter.use("/auth", authRouter);
+apiRouter.use("/admin", adminRouter);
 apiRouter.use(authMiddleware);
 apiRouter.use("/users", userRouter);
 apiRouter.use("/loyalty", loyaltyRouter);

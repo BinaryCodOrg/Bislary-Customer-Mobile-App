@@ -21,9 +21,14 @@ const bottleOrderSchema = new mongoose.Schema(
       type: String,
       required: true,
     },
+    orderType: {
+      type: String,
+      enum: ["refill", "new"],
+      default: "refill",
+    },
     status: {
       type: String,
-      enum: ["confirmed", "delivered", "cancelled"],
+      enum: ["confirmed", "in_transit", "delivered", "cancelled"],
       default: "confirmed",
     },
     pointsAwarded: {

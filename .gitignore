@@ -47,3 +47,9 @@ app-example
 Backend/.env
 Backend/.env*.local
 Backend/node_modules
+WebAdminPortal/.env
+WebAdminPortal/.env*.local
+WebAdminPortal/node_modules
+/WebAdminPortal/.env
+/WebAdminPortal/.env*.local
+/WebAdminPortal/node_modules

@@ -7,7 +7,8 @@ import { useAppTheme } from '../theme';
 import { canCancelOrder } from '../utils/orderStatus';
 
 const STATUS_LABELS = {
-  confirmed: 'Confirmed',
+  confirmed: 'Pending',
+  in_transit: 'In transit',
   delivered: 'Delivered',
   cancelled: 'Cancelled',
 };

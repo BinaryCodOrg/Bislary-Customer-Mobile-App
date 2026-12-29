@@ -108,6 +108,10 @@ function formatNotification(notification) {
 }
 
 function formatBottleOrder(order) {
+  const cancellable = order.status === "confirmed";
+  const pointsPending =
+    ["confirmed", "in_transit"].includes(order.status) && !order.pointsAwarded;
+
   return {
     id: order._id.toString(),
     productType: order.productType,
@@ -116,8 +120,8 @@ function formatBottleOrder(order) {
     status: order.status,
     eta: order.etaLabel,
     date: formatDate(order.createdAt),
-    canCancel: order.status === "confirmed",
-    pointsPending: order.status === "confirmed" && !order.pointsAwarded,
+    canCancel: cancellable,
+    pointsPending,
   };
 }
 
@@ -128,4 +132,5 @@ module.exports = {
   formatTransaction,
   formatNotification,
   formatBottleOrder,
+  formatRelativeTime,
 };

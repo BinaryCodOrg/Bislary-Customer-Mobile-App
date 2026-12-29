@@ -62,3 +62,40 @@ npm test
 - `GET /api/referrals/me`
 - `POST /api/referrals/apply`
 - `POST /api/referrals/share`
+
+## Web Admin Portal (separate from mobile app)
+
+Mobile customers use the **`users`** collection and OTP login (`/api/auth/*`).
+
+Web admins use the **`AdminTable`** MongoDB collection and email + password login (`/api/admin/auth/login`).  
+**No admin credentials in `.env`** — create documents yourself in MongoDB.
+
+Document shape:
+
+```json
+{
+  "name": "Usama Faheem Ahmed",
+  "email": "usamafaheemahmed80@gmail.com",
+  "Password": "<bcrypt hash>",
+  "role": "Admin",
+  "active": true
+}
+```
+
+`Password` must be a **bcrypt hash**, not plain text.  
+Login is **two steps**: (1) email + password → OTP emailed to admin, (2) verify OTP → JWT.
+
+Helper script (uses `MONGODB_URI` from `.env` only):
+
+```bash
+npm run admin:create -- --name "Usama Faheem Ahmed" --email "you@gmail.com" --password "your-password"
+```
+
+Admin API (JWT must include `role: "Admin"`):
+
+- `POST /api/admin/auth/login` — step 1
+- `POST /api/admin/auth/verify-otp` — step 2
+- `GET /api/admin/dashboard`
+- `GET /api/admin/orders`
+- `PATCH /api/admin/orders/:orderId/status`
+- `GET /api/admin/events/stream?token=...`

@@ -1,0 +1,9 @@
+const REFILL_PRICE_RS = 100;
+const NEW_BOTTLE_PRICE_RS = 800;
+const POINTS_PER_BOTTLE = 10;
+
+module.exports = {
+  REFILL_PRICE_RS,
+  NEW_BOTTLE_PRICE_RS,
+  POINTS_PER_BOTTLE,
+};

@@ -12,7 +12,10 @@ const {
   formatNotification,
   formatTransaction,
 } = require("../utils/formatters");
+const { formatAdminOrder } = require("../utils/adminFormatters");
 const { createNotification } = require("../services/activityService");
+const { publishAdminEvent } = require("../services/adminEventBus");
+const { notifyOrderCreated } = require("../services/adminOrderService");
 const { markOrderDelivered } = require("../services/orderFulfillmentService");
 
 const createBottleOrderValidation = [
@@ -31,15 +34,20 @@ const createBottleOrderHandler = asyncHandler(async (req, res) => {
   const quantity = Number(req.body.quantity);
   const address = req.body.address || req.user.address;
 
+  const orderType = req.body.orderType === "new" ? "new" : "refill";
+
   const order = await BottleOrder.create({
     userId: req.user._id,
     productType: "19L Bottle",
+    orderType,
     quantity,
     addressSnapshot: address,
     status: "confirmed",
-    etaLabel: "Today",
+    etaLabel: "Pending",
     pointsAwarded: false,
   });
+
+  notifyOrderCreated(order, req.user);
 
   const notification = await createNotification({
     userId: req.user._id,
@@ -101,6 +109,8 @@ const cancelOrderHandler = asyncHandler(async (req, res) => {
   order.status = "cancelled";
   order.etaLabel = "Cancelled";
   await order.save();
+
+  publishAdminEvent("order.updated", formatAdminOrder(order, req.user));
 
   const notification = await createNotification({
     userId: req.user._id,
