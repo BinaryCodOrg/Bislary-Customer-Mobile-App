@@ -19,7 +19,12 @@ import BottlesChart from "./components/BottlesChart";
 import DeliveryStatusControl from "./components/DeliveryStatusControl";
 import ShopPricingModal from "./ShopPricingModal";
 import { productByKind, saleKind, vendor } from "./branding/vendor";
-import { buildBottleSeries, chartRangeCopy, isToday } from "./utils/chartSeries";
+import {
+  buildBottleSeries,
+  buildExpenseSeries,
+  chartRangeCopy,
+  isToday,
+} from "./utils/chartSeries";
 import OrderCustomerCopy from "./components/OrderCustomerCopy";
 import {
   formatSaleTime,
@@ -49,6 +54,7 @@ export default function AdminDashboard() {
   const [dashboard, setDashboard] = useState(null);
   const [orders, setOrders] = useState([]);
   const [expenses, setExpenses] = useState([]);
+  const [chartExpenses, setChartExpenses] = useState([]);
   const [search, setSearch] = useState("");
   const [chartRange, setChartRange] = useState("7D");
   const [updatingId, setUpdatingId] = useState(null);
@@ -62,12 +68,14 @@ export default function AdminDashboard() {
 
   const loadAll = useCallback(async () => {
     try {
-      const [summary, orderRows] = await Promise.all([
+      const [summary, orderRows, expenseRows] = await Promise.all([
         adminApi.getDashboard(),
         adminApi.getOrders("all"),
+        adminApi.getExpensesForChart(),
       ]);
       setDashboard(summary);
       setOrders(orderRows);
+      setChartExpenses(expenseRows);
       setExpenses(Array.isArray(summary?.todayExpenses) ? summary.todayExpenses : []);
     } catch (error) {
       message.error(error.response?.data?.message || "Failed to load dashboard");
@@ -98,6 +106,7 @@ export default function AdminDashboard() {
   const refreshOrders = useCallback(async () => {
     try {
       const orderRows = await adminApi.getOrders("all");
+      console.log(orderRows);
       setOrders(orderRows);
     } catch {
       // keep current list on transient failures
@@ -155,7 +164,12 @@ export default function AdminDashboard() {
     () => buildBottleSeries(activeOrders, chartRange),
     [activeOrders, chartRange],
   );
+  const expenseChartSeries = useMemo(
+    () => buildExpenseSeries(chartExpenses, chartRange),
+    [chartExpenses, chartRange],
+  );
   const seriesTotal = chartSeries.reduce((sum, point) => sum + point.value, 0);
+  const expenseSeriesTotal = expenseChartSeries.reduce((sum, point) => sum + point.value, 0);
 
   const todayOrders = useMemo(
     () => activeOrders.filter((order) => isToday(order.createdAt)),
@@ -243,6 +257,7 @@ export default function AdminDashboard() {
     try {
       const result = await adminApi.addExpense(expenseName.trim(), amount);
       setExpenses((prev) => [result.expense, ...prev]);
+      setChartExpenses((prev) => [result.expense, ...prev]);
       setExpenseName("");
       setExpenseAmount("");
       setAddingExpense(false);
@@ -434,9 +449,10 @@ export default function AdminDashboard() {
           <article className="panel">
             <div className="panel-head">
               <div>
-                <h3>Bottles sold</h3>
+                <h3>Sales &amp; expenses</h3>
                 <p>
-                  {chartRangeCopy[chartRange]} · {seriesTotal} total
+                  {chartRangeCopy[chartRange]} · {seriesTotal} bottles ·{" "}
+                  <span className="expense-inline">{formatRs(expenseSeriesTotal)} expenses</span>
                 </p>
               </div>
               <div className="range-pills">
@@ -452,7 +468,7 @@ export default function AdminDashboard() {
                 ))}
               </div>
             </div>
-            <BottlesChart series={chartSeries} />
+            <BottlesChart series={chartSeries} expenseSeries={expenseChartSeries} />
           </article>
 
           <article className="panel mix-card">

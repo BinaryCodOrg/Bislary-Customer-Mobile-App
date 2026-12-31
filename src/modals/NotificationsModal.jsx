@@ -17,8 +17,12 @@ export function NotificationsModal({
         showsVerticalScrollIndicator
         nestedScrollEnabled
       >
-        {notifications.map((item) => (
-          <Surface key={item.id} style={styles.card} elevation={0}>
+        {notifications.map((item, index) => (
+          <Surface
+            key={item.id || `${item.title}-${item.time}-${index}`}
+            style={styles.card}
+            elevation={0}
+          >
             <View style={styles.header}>
               <Text variant="titleSmall" style={styles.title}>
                 {item.title}

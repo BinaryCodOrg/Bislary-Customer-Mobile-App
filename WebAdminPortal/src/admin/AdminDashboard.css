@@ -14,6 +14,7 @@
   --shadow: 0 10px 30px rgba(20, 50, 80, 0.06);
   --donut-track: #e7eef5;
   --soft: rgba(26, 163, 212, 0.12);
+  --expense-chart: #e25c5c;
 }
 
 body:has(.admin-shell),
@@ -526,8 +527,59 @@ body:has(.admin-dashboard-loading) {
   color: #fff;
 }
 
+.expense-inline {
+  color: var(--expense-chart);
+  font-weight: 600;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 8px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.chart-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+
+.chart-swatch--bottles {
+  background: var(--brand);
+}
+
+.chart-swatch--expense {
+  background: var(--expense-chart);
+}
+
+.chart-legend-live {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #1e9b5c;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.chart-legend-live i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 25%, transparent);
+}
+
 .chart-wrap {
-  height: 230px;
   min-width: 0;
 }
 

@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useAtom } from "jotai";
 import { useFocusEffect } from "@react-navigation/native";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Image,
@@ -68,6 +68,16 @@ import {
 } from "../services/deliveryProfileStorage";
 import { userApi } from "../services/userApi";
 import {
+  addPushNotificationListeners,
+  registerForPushNotificationsAsync,
+} from "../services/pushNotifications";
+import { useCustomerActivitySync } from "../hooks/useCustomerActivitySync";
+import {
+  loadNotificationsViewedAt,
+  mergeNotificationsFromServer,
+  saveNotificationsViewedAt,
+} from "../utils/notificationInbox";
+import {
   authAtom,
   loyaltyAtom,
   notificationsAtom,
@@ -87,6 +97,28 @@ export function HomeDashboard() {
   const [transactions, setTransactions] = useAtom(transactionsAtom);
   const [notifications, setNotifications] = useAtom(notificationsAtom);
   const [recentOrders, setRecentOrders] = useAtom(recentOrdersAtom);
+  const notificationsViewedAtRef = useRef(0);
+
+  useEffect(() => {
+    void loadNotificationsViewedAt().then((viewedAt) => {
+      notificationsViewedAtRef.current = viewedAt;
+    });
+  }, []);
+
+  const syncCustomerActivity = useCustomerActivitySync(
+    setRecentOrders,
+    setNotifications,
+    setLoyalty,
+    setTransactions,
+    notificationsViewedAtRef,
+  );
+
+  useEffect(() => {
+    void registerForPushNotificationsAsync();
+    return addPushNotificationListeners(() => {
+      void syncCustomerActivity();
+    });
+  }, [syncCustomerActivity]);
 
   const [activeModal, setActiveModal] = useState("none");
   const [cancellingOrderId, setCancellingOrderId] = useState(null);
@@ -125,6 +157,31 @@ export function HomeDashboard() {
     () => notifications.filter((item) => !item.read).length,
     [notifications],
   );
+
+  const openNotifications = useCallback(async () => {
+    const viewedAt = await saveNotificationsViewedAt();
+    notificationsViewedAtRef.current = viewedAt;
+
+    try {
+      const updated = await userApi.markAllNotificationsRead();
+      const list = Array.isArray(updated) ? updated : notifications;
+      setNotifications(
+        mergeNotificationsFromServer(list, notifications, viewedAt).map((item) => ({
+          ...item,
+          read: true,
+        })),
+      );
+    } catch {
+      setNotifications((current) =>
+        current.map((item) => ({
+          ...item,
+          read: true,
+        })),
+      );
+    }
+
+    setActiveModal("notifications");
+  }, [notifications, setNotifications]);
 
   useFocusEffect(
     useCallback(() => {
@@ -169,17 +226,6 @@ export function HomeDashboard() {
         }
       };
 
-      const refreshOrders = async () => {
-        try {
-          const orders = await orderApi.getRecentOrders();
-          if (active) {
-            setRecentOrders(orders);
-          }
-        } catch {
-          // Keep existing list if refresh fails.
-        }
-      };
-
       const refreshPricing = async () => {
         const pricing = await pricingApi.getShopPricing();
         if (active) {
@@ -188,13 +234,12 @@ export function HomeDashboard() {
       };
 
       refreshProfile();
-      refreshOrders();
       refreshPricing();
 
       return () => {
         active = false;
       };
-    }, [profile?.email, setProfile, setRecentOrders]),
+    }, [profile?.email, setProfile]),
   );
 
   if (!profile) {
@@ -244,7 +289,13 @@ export function HomeDashboard() {
 
       const result = await referralApi.applyReferralCode(code);
       const latestNotifications = await userApi.getNotifications();
-      setNotifications(latestNotifications);
+      setNotifications((previous) =>
+        mergeNotificationsFromServer(
+          latestNotifications,
+          previous,
+          notificationsViewedAtRef.current,
+        ),
+      );
       setActiveModal("none");
       setCelebration({
         visible: true,
@@ -276,7 +327,13 @@ export function HomeDashboard() {
 
     setLoyalty(nextLoyalty);
     setTransactions(nextTransactions);
-    setNotifications(nextNotifications);
+    setNotifications((previous) =>
+      mergeNotificationsFromServer(
+        nextNotifications,
+        previous,
+        notificationsViewedAtRef.current,
+      ),
+    );
     setRewards(nextRewards);
     setRecentOrders(nextOrders);
   };
@@ -553,7 +610,7 @@ export function HomeDashboard() {
                 icon="bell-outline"
                 containerColor={colors.surface}
                 iconColor={colors.text}
-                onPress={() => setActiveModal("notifications")}
+                onPress={() => void openNotifications()}
               />
               {unreadCount ? <View style={styles.notificationDot} /> : null}
             </View>

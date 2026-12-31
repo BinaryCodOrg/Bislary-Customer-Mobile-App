@@ -56,7 +56,7 @@ async function listShopExpenses({ day } = {}) {
     query.createdAt = { $gte: start, $lt: end };
   }
 
-  const rows = await ShopExpense.find(query).sort({ createdAt: -1 }).limit(100);
+  const rows = await ShopExpense.find(query).sort({ createdAt: -1 }).limit(day ? 100 : 500);
   return rows.map((row) => ({
     id: row._id.toString(),
     name: row.name,

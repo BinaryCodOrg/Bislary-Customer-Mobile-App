@@ -47,7 +47,7 @@ export function formatSaleTime(value) {
 export function orderMatchesSearch(order, query) {
   const q = query.trim().toLowerCase();
   if (!q) return true;
-  return `${order.address || ""} ${order.customerName || ""} ${order.customerPhone || ""}`
+  return `${order.address || ""} ${order.name || ""} ${order.phone || ""}`
     .toLowerCase()
     .includes(q);
 }

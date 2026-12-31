@@ -20,6 +20,14 @@ const notificationSchema = new mongoose.Schema(
       type: Boolean,
       default: false,
     },
+    orderId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "BottleOrder",
+    },
+    type: {
+      type: String,
+      default: "general",
+    },
   },
   {
     timestamps: true,

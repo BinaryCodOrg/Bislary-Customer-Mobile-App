@@ -99,11 +99,14 @@ function formatTransaction(transaction) {
 
 function formatNotification(notification) {
   return {
-    // id: notification._id.toString(),
+    id: notification._id.toString(),
     title: notification.title,
     body: notification.body,
     time: formatRelativeTime(notification.createdAt),
-    read: notification.read,
+    createdAt: notification.createdAt,
+    read: notification.read === true,
+    orderId: notification.orderId ? notification.orderId.toString() : undefined,
+    type: notification.type,
   };
 }
 

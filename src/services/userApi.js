@@ -13,6 +13,10 @@ export const userApi = {
     const response = await apiClient.get("/notifications");
     return response.data;
   },
+  async markAllNotificationsRead() {
+    const response = await apiClient.patch("/notifications/read-all");
+    return response.data;
+  },
   async scanQr() {
     const response = await apiClient.post("/loyalty/scan");
     return response.data;
@@ -20,5 +24,8 @@ export const userApi = {
   async updateProfile(obj) {
     const response = await apiClient.patch("/users", obj);
     return response.data;
+  },
+  async registerPushToken(token) {
+    await apiClient.post("/users/push-token", { token });
   },
 };

@@ -217,7 +217,7 @@ const CreatableSelectField = ({ field, form, disabled }) => {
       onChange={(newValue) => {
         setValue(newValue);
         form.setFieldValue(field.name, newValue ? newValue.value : null);
-        // console.log(newValue ? newValue.value : null);
+        
       }}
       onCreateOption={handleCreate}
       options={options}

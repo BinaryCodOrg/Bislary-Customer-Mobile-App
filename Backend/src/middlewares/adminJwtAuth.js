@@ -9,7 +9,6 @@ const { ApiError } = require("../utils/ApiError");
 async function adminJwtAuth(req, res, next) {
   try {
     const header = req.headers.authorization || "";
-    console.log(header);
     const token = header.startsWith("Bearer ") ? header.slice(7) : "";
 
     if (!token) {

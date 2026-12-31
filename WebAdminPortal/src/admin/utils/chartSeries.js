@@ -26,7 +26,7 @@ function weekStart(isoDate) {
   return date.toISOString().slice(0, 10);
 }
 
-export function buildBottleSeries(orders, range) {
+function buildChartBuckets(range) {
   const today = utcToday();
   const buckets = [];
 
@@ -57,11 +57,27 @@ export function buildBottleSeries(orders, range) {
     }
   }
 
+  return buckets;
+}
+
+export function buildBottleSeries(orders, range) {
+  const buckets = buildChartBuckets(range);
   const totals = Object.fromEntries(buckets.map((bucket) => [bucket.key, 0]));
   (orders || []).forEach((order) => {
     if (order.status === "cancelled") return;
     const key = range === "12M" ? monthKey(order.createdAt) : dayKey(order.createdAt);
     if (key in totals) totals[key] += Number(order.quantity) || 0;
+  });
+
+  return buckets.map((bucket) => ({ label: bucket.label, value: totals[bucket.key] }));
+}
+
+export function buildExpenseSeries(expenses, range) {
+  const buckets = buildChartBuckets(range);
+  const totals = Object.fromEntries(buckets.map((bucket) => [bucket.key, 0]));
+  (expenses || []).forEach((row) => {
+    const key = range === "12M" ? monthKey(row.createdAt) : dayKey(row.createdAt);
+    if (key in totals) totals[key] += Number(row.amount) || 0;
   });
 
   return buckets.map((bucket) => ({ label: bucket.label, value: totals[bucket.key] }));

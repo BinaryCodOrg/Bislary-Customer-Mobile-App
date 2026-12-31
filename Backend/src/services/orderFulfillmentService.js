@@ -62,6 +62,8 @@ async function markOrderDelivered(orderId) {
       userId: order.userId,
       title: "Order delivered",
       body: `Your order was delivered. ${earnedPoints} points were added to your wallet.`,
+      orderId: order._id,
+      type: "order_status",
     });
 
     order.pointsAwarded = true;

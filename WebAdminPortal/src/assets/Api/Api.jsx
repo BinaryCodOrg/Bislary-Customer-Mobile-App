@@ -6,7 +6,6 @@ let GetAxios = async (Api) => {
   console.log("Get api Chali");
   try {
     const response = await axios.get(Api);
-    // console.log(response.data);
     return response.data;
   } catch (error) {
     console.error("Error:", error.message); // Log error message
@@ -16,10 +15,9 @@ let GetAxios = async (Api) => {
 };
 
 const PostAxios = async (Api, data) => {
-  console.log("Post Chala ");
+  console.log("Post Chala");
   try {
     const response = await axios.post(Api, data);
-    // console.log(response.data);
     return response.data;
   } catch (error) {
     console.error("Error:", error.message); // Log error message
@@ -32,7 +30,6 @@ let PutAxios = async (Api, data) => {
   console.log("Put api Chali");
   try {
     const response = await axios.put(Api, data);
-    // console.log(response.data);
     return response.data;
   } catch (error) {
     console.error("Error:", error.message); // Log error message
@@ -45,7 +42,6 @@ let PatchAxios = async (Api, data) => {
   console.log("Patch api Chali");
   try {
     const response = await axios.patch(Api, data);
-    // console.log(response.data);
     return response.data;
   } catch (error) {
     console.error("Error:", error.message); // Log error message
@@ -58,7 +54,6 @@ let DeleteAxios = async (Api) => {
   console.log("Delete api Chali");
   try {
     const response = await axios.delete(Api);
-    // console.log(response.data);
     return response.data;
   } catch (error) {
     console.error("Error:", error.message); // Log error message
@@ -68,7 +63,6 @@ let DeleteAxios = async (Api) => {
 };
 
 let DateHandler = async (value) => {
-  // console.log("DateHandler Chal gaya", value);
   let a = await new Date(value);
   return a;
 };
@@ -231,8 +225,6 @@ const touchFields = async (
   // Wait for validateForm to resolve
   const fieldErrors = await validateForm(values);
 
-  // console.log(fieldErrors); // Log the resolved validation errors
-
   // Check if any of the touched fields have errors
   for (const fieldName of fieldNames) {
     if (fieldErrors[fieldName]) {
@@ -342,9 +334,6 @@ async function handleTouchFields(
     values,
     validateForm
   );
-
-  // console.log(values, `/${currentPath}/${cLocation || ""}`, fieldsToTouch);
-  // console.log(touchFieldsResult); // Log the validation result
 
   return touchFieldsResult; // Return true if all fields are valid, false otherwise
 }

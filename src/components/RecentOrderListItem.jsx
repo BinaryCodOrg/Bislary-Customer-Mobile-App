@@ -47,7 +47,9 @@ export function RecentOrderListItem({ item, onCancel, cancelling = false }) {
                 ? colors.success + '22'
                 : item.status === 'cancelled'
                   ? colors.danger + '22'
-                  : colors.surfaceMuted,
+                  : item.status === 'in_transit'
+                    ? colors.primary + '22'
+                    : colors.surfaceMuted,
           }}
         >
           {statusLabel}

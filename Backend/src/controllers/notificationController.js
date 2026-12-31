@@ -11,6 +11,19 @@ const getNotificationsHandler = asyncHandler(async (req, res) => {
   res.json(notifications.map(formatNotification));
 });
 
+const markAllNotificationsReadHandler = asyncHandler(async (req, res) => {
+  await Notification.updateMany(
+    { userId: req.user._id, read: false },
+    { $set: { read: true } },
+  );
+
+  const notifications = await Notification.find({ userId: req.user._id }).sort({
+    createdAt: -1,
+  });
+
+  res.json(notifications.map(formatNotification));
+});
+
 const markNotificationReadHandler = asyncHandler(async (req, res) => {
   const notification = await Notification.findOne({
     _id: req.params.id,
@@ -32,5 +45,6 @@ const markNotificationReadHandler = asyncHandler(async (req, res) => {
 
 module.exports = {
   getNotificationsHandler,
+  markAllNotificationsReadHandler,
   markNotificationReadHandler,
 };

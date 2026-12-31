@@ -72,6 +72,10 @@ const userSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+    expoPushTokens: {
+      type: [String],
+      default: [],
+    },
   },
   {
     timestamps: true,

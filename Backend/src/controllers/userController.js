@@ -7,6 +7,7 @@ const {
   validateDeliveryAddress,
 } = require("../utils/deliveryAddress");
 const { userUpdate } = require("../services/userProvisionService");
+const { registerExpoPushToken } = require("../services/pushNotificationService");
 const { ApiError } = require("../utils/ApiError");
 
 const getMeHandler = asyncHandler(async (req, res) => {
@@ -85,8 +86,22 @@ const HandleUpdate = asyncHandler(async (req, res) => {
   });
 });
 
+const registerPushTokenValidation = [
+  body("token").trim().notEmpty().withMessage("Push token is required"),
+];
+
+const registerPushTokenHandler = asyncHandler(async (req, res) => {
+  const result = await registerExpoPushToken(req.user._id, req.body.token);
+  if (!result.ok) {
+    throw new ApiError(400, "Invalid Expo push token.");
+  }
+  res.json({ success: true });
+});
+
 module.exports = {
   getMeHandler,
   HandleUpdate,
   userUpdateValidate,
+  registerPushTokenValidation,
+  registerPushTokenHandler,
 };

@@ -35,7 +35,7 @@ const FormComponent = () => {
         inputCheck: Yup.boolean().oneOf([true], "You must accept the terms"), // Checkbox validation
       })}
       onSubmit={(values) => {
-        // console.log(values);
+       
       }}
     >
       {({ isSubmitting, values, setFieldValue, handleChange, handleBlur }) => (

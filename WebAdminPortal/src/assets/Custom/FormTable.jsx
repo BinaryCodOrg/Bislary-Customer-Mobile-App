@@ -30,7 +30,7 @@ const FormTable = () => {
                 initialValues={{}} // Add your initial values as needed
                 validationSchema={Yup.object({})} // Define your validation schema if necessary
                 onSubmit={(values) => {
-                    // console.log(values);
+                    
                 }}
             >
                 {() => (

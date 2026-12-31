@@ -63,6 +63,10 @@ export const adminApi = {
       throw error;
     }
   },
+  async getExpensesForChart() {
+    const { data } = await client.get("/admin/expenses");
+    return Array.isArray(data) ? data : [];
+  },
   async addExpense(name, amount) {
     const { data } = await client.post("/admin/expenses", { name, amount });
     return data;

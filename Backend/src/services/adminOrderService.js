@@ -66,8 +66,10 @@ async function updateOrderStatusByAdmin(orderId, adminStatus) {
   if (mapped === "in_transit") {
     await createNotification({
       userId: order.userId,
-      title: "Order out for delivery",
-      body: "Your bottle order is on the way.",
+      title: "Order in transit",
+      body: "Your bottle order is on the way. Track status in the app.",
+      orderId: order._id,
+      type: "order_status",
     });
   }
 
@@ -76,6 +78,8 @@ async function updateOrderStatusByAdmin(orderId, adminStatus) {
       userId: order.userId,
       title: "Order cancelled",
       body: "Your order was cancelled by the shop.",
+      orderId: order._id,
+      type: "order_status",
     });
   }
 
